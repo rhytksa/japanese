@@ -23,6 +23,41 @@ import {
   incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
 } from './views.mjs?v=39';
 
+const FIREBASE_DB_URL = 'https://https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+function getKstInfo(ts = Date.now()) {
+  const kst = new Date(ts + 9 * 3600 * 1000);
+  const y = kst.getUTCFullYear();
+  const m = String(kst.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(kst.getUTCDate()).padStart(2, '0');
+  const dayStart = Date.UTC(y, kst.getUTCMonth(), kst.getUTCDate()) - 9 * 3600 * 1000;
+  const dow = (kst.getUTCDay() + 6) % 7;
+  const weekStart = dayStart - dow * 86400 * 1000;
+  const monthStart = Date.UTC(y, kst.getUTCMonth(), 1) - 9 * 3600 * 1000;
+  const yearStart = Date.UTC(y, 0, 1) - 9 * 3600 * 1000;
+  const fmtDate = ms => new Date(ms + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  return { todayISO: `${y}-${m}-${d}`, dayStart, weekStart, monthStart, yearStart, fmtDate };
+}
+
+async function fetchFirebaseRankings(period = 'day') {
+  const res = await fetch(`${FIREBASE_DB_URL}/rankings.json`, { cache: 'no-store' });
+  if (!res.ok) throw new Error();
+  const raw = await res.json();
+  const list = raw ? Object.values(raw).filter(v => v && typeof v.score === 'number') : [];
+  const kst = getKstInfo();
+  const startMap = { day: kst.dayStart, week: kst.weekStart, month: kst.monthStart, year: kst.yearStart };
+  const start = startMap[period] ?? kst.dayStart;
+  const filtered = list
+    .filter(item => (item.timestamp ?? 0) >= start)
+    .sort((a, b) => b.score - a.score || (a.timestamp ?? 0) - (b.timestamp ?? 0));
+  return {
+    entries: filtered.slice(0, 30),
+    firstDate: kst.fmtDate(start),
+    lastDate: kst.todayISO,
+    hasMore: false
+  };
+}
+
 const saveKey = 'haeon-metro-v3';
 const previousKeys = ['haeon-metro-v2','haeon-metro-v1'];
 const $ = id => document.getElementById(id);
@@ -1310,19 +1345,15 @@ async function refreshOnlineRanking() {
   const request = new AbortController();
   rankingRequest = request;
   Object.assign(onlineRanking,{ phase:'loading', entries:[], message:'', firstDate:null,lastDate:null });
-  const params = new URLSearchParams({period:onlineRanking.period});
-  if (onlineRanking.history) {
-    params.set('history','1');
-    params.set('page',onlineRanking.page);
-  }
   renderOnlineRanking();
   try {
-    const response = await fetch('/api/rankings?'+params,{cache:'no-store',signal:request.signal});
-    if (!response.ok) throw new Error();
-    const { entries, firstDate, lastDate, hasMore } = await response.json();
-    if (!Array.isArray(entries)) throw new Error();
-    if (request.signal.aborted) return;
-    Object.assign(onlineRanking,{ entries, firstDate, lastDate, hasMore, phase:'ready' });
+    if (onlineRanking.history) {
+      Object.assign(onlineRanking,{ entries:[], hasMore:false, phase:'ready' });
+    } else {
+      const { entries, firstDate, lastDate, hasMore } = await fetchFirebaseRankings(onlineRanking.period);
+      if (request.signal.aborted) return;
+      Object.assign(onlineRanking,{ entries, firstDate, lastDate, hasMore, phase:'ready' });
+    }
   } catch {
     if (request.signal.aborted) return;
     onlineRanking.phase = 'error';
@@ -1473,13 +1504,13 @@ function finishGame(reopen = false) {
     finalRankingText.textContent += ' · '+(run.finalRankDate ? run.finalRankDate+' 일간 ' : '등록 당시 온라인 ')+fmt(run.finalRank)+'위';
   } else if (!run.rankChoice) {
     finalRankingText.textContent += ' · 예상 순위 확인 중';
-    fetch('/api/rankings?period=day&score='+run.finalScore.score,{cache:'no-store'})
-      .then(response=>{ if (!response.ok) throw new Error(); return response.json(); })
-      .then(({rank})=>{
-        if (run === state && finalDialog.open && !run.rankChoice) finalRankingText.textContent = '최종 '+fmt(run.finalScore.score)+'점 · 등록하면 현재 '+fmt(rank)+'위';
-      }).catch(()=>{
-        if (run === state && finalDialog.open && !run.rankChoice) finalRankingText.textContent = '최종 '+fmt(run.finalScore.score)+'점 · 예상 순위를 불러올 수 없습니다.';
-      });
+    fetchFirebaseRankings('day')
+  .then(({entries})=>{
+    const rank = entries.filter(e => e.score > run.finalScore.score).length + 1;
+    if (run === state && finalDialog.open && !run.rankChoice) finalRankingText.textContent = '최종 '+fmt(run.finalScore.score)+'점 · 등록하면 현재 '+fmt(rank)+'위';
+  }).catch(()=>{
+    if (run === state && finalDialog.open && !run.rankChoice) finalRankingText.textContent = '최종 '+fmt(run.finalScore.score)+'점 · 예상 순위를 불러올 수 없습니다.';
+  });
   }
 }
 
@@ -1500,10 +1531,25 @@ rankingForm.addEventListener('submit',async event=>{
   try {
     run.rankKey ??= Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
     save();
-    const response = await fetch('/api/rankings?period=day',{method:'POST',
-      headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...run.finalScore,key:run.rankKey,nickname })});
-    if (!response.ok) throw new Error();
-    const { rank,firstDate } = await response.json();
+   const payload = {
+  nickname,
+  city: run.finalScore.city,
+  score: run.finalScore.score,
+  day: run.finalScore.day,
+  cash: run.finalScore.cash,
+  satisfaction: run.finalScore.satisfaction,
+  stations: run.finalScore.stations,
+  lines: run.finalScore.lines,
+  timestamp: Date.now()
+};
+const response = await fetch(`${FIREBASE_DB_URL}/rankings/${run.rankKey}.json`, {
+  method: 'PUT',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(payload)
+});
+if (!response.ok) throw new Error();
+const { entries, firstDate } = await fetchFirebaseRankings('day');
+const rank = entries.filter(e => e.score > payload.score).length + 1;
     if (state !== run) return;
     run.rankChoice = 'saved';
     run.finalRank = rank;
