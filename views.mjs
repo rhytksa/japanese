@@ -114,7 +114,7 @@ export function buildView(state,id,waiting=0) {
   const district = districtOf(id,place);
   const title = heading(station ? escapeHtml(stationName(state,id,false)) : escapeHtml(place.name),district.label) +
     copy(district.detail);
-  const extension = state.lines.some(line=>!line.circular && !line.stops.includes(id)) ?
+  const extension = extendableLines(state,id).length ?
     button('노선 연장하기','extend-from-site','','secondary full') : '';
   if (!station) {
     return title + facts('기본 수요', place.demand + '명/시간', '역 건설비', money(place.cost)) +
@@ -205,10 +205,16 @@ export function lineOperations(state,line) {
   return '운행 ' + running + '대 · ' + statuses.join(' · ');
 }
 
-function linePicker(state, currentLine) {
-  return '<div class="line-list operating-lines" role="group" aria-label="운행 노선">' + state.lines.map(line => {
-    return '<button class="line-choice" type="button" data-action="show-line" data-value="' + line.id +
-      '" aria-pressed="' + (line.id === currentLine) + '"><span class="line-summary"><i class="line-dot" style="--route:' + line.color +
+export function extendableLines(state,id) {
+  return state.lines.filter(line => !line.circular && !line.stops.includes(id));
+}
+
+export function lineChoices(state,lines,action,currentLine) {
+  return '<div class="line-list operating-lines" role="group" aria-label="' +
+    (currentLine === undefined ? '연장 가능한 노선' : '운행 노선') + '">' + lines.map(line => {
+    const pressed = currentLine === undefined ? '' : ' aria-pressed="' + (line.id === currentLine) + '"';
+    return '<button class="line-choice" type="button" data-action="' + action + '" data-value="' + line.id +
+      '"' + pressed + '><span class="line-summary"><i class="line-dot" style="--route:' + line.color +
       '"></i><strong class="line-name">' + escapeHtml(line.name) + '</strong><span class="line-tag">' +
       (line.circular ? '순환선' : '일반 노선') + ' · ' + line.stops.length + '역</span></span>' +
       '<small><span class="line-operations">' + lineOperations(state,line) + '</span> · ' +
@@ -337,7 +343,6 @@ function draftView(state,draft) {
       (circular ? '지도에서 기존 역을 누르면 빼고, 다른 역을 누르면 추가합니다.' : '기존 역을 누르면 빼고, 새 역을 누르면 가까운 종점에 추가합니다.') :
       circular ? '역을 순서대로 고르면 마지막 역과 첫 역을 연결합니다.' :
       '지도에서 정차 순서대로 역을 누르세요.') +
-    (draft.loopDirection === 'cw' ? copy('처음 역과 끝 역을 연결합니다. 운행 방향 · 시계 방향') : '') +
     (plan.end ? row('연장하는 종점','<strong>'+escapeHtml(stationName(state,plan.end==='first' ? original.stops[0] : original.stops.at(-1),false))+'</strong>') : '') +
     stopsHtml(state,stops,true,side === 'edit') + toggle + detail;
 }
@@ -348,7 +353,7 @@ export function lineView(state, lineId, kind, draft, forecast) {
   if (!state.lines.length) return heading('노선 운영') + copy('역을 두 곳 이상 지은 뒤 정차 순서를 정해 노선을 만드세요.') + build;
   const line = state.lines.find(item => item.id === lineId) ?? state.lines[0];
   const report = forecast.lines[line.id] ?? { revenue:0,cost:0 };
-  return '<div class="line-top">' + heading('노선 운영') + build + '</div>' + linePicker(state,line.id) +
+  return '<div class="line-top">' + heading('노선 운영') + build + '</div>' + lineChoices(state,state.lines,'show-line',line.id) +
     '<div class="button-row">' + button('노선 수정','edit-line') +
     (line.circular ? '' : button('노선 연장','extend-line')) + '</div>' +
     (line.circular ? '' :
@@ -467,12 +472,27 @@ export function statusView(state,population,metro,minute) {
 export function morningView(state) {
   const news = cityNews(state);
   const report = state.previousDay;
+  const logs = state.satisfactionLogs ?? [];
+  const logHtml = logs.length
+    ? logs.map(entry => row(
+        escapeHtml(entry.day + '일차 ' + entry.time + ' · ' + entry.reason),
+        '<strong class="' + signClass(entry.change) + '">' + signed(entry.change) + '점</strong>'
+      )).join('')
+    : row(
+        escapeHtml(state.satisfactionReason ?? '운행 시작 후 매 시간 승객 평가가 반영됩니다.'),
+        '<strong class="' + signClass(state.satisfactionChange ?? 0) + '">' + signed(state.satisfactionChange ?? 0) + '점</strong>'
+      );
+
   return '<h2 id="morning-title">'+escapeHtml(state.city.name)+' 시민일보</h2>' +
     copy(fmt(news.day)+'일차 · 아침 운영일지') +
     (report ? '<div class="morning-report"><h3>전날 운영 실적</h3>' +
       row('승객 / 운영 손익','<strong>'+fmt(report.riders)+'명 · '+money(report.profit,true)+'</strong>') +
       row('만족도 변화 / 최고 혼잡도','<strong>'+signed(report.satisfactionChange)+'점 · '+
         (report.peak === null ? '기록 없음' : percent(report.peak))+'</strong>') + '</div>' : '') +
+    '<div class="morning-report"><h3>승객 만족도 상승·하락 사유 (현재 ' + fmt(state.satisfaction) + '점)</h3>' +
+      logHtml +
+      hint('※ 배차 지연·혼잡(90% 이상)·미해결 민원이 있으면 하락하고, 원활한 수송·역 주변 편의시설·야간/첫차 운행·주민 요청 달성 시 상승합니다.') +
+    '</div>' +
     news.stories.map(([title,body],index)=>{
       const requested = index === 0 && news.request.id !== null && !news.request.fulfilled;
       return '<article class="news-story'+(requested ? ' station-request' : '')+'"><strong>'+escapeHtml(title)+'</strong>'+

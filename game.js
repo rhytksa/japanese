@@ -1,5 +1,5 @@
 import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=37';
-import { metricLabels, drawMetric } from './metrics.mjs?v=38';
+import { metricLabels, drawMetric } from './metrics.mjs?v=39';
 import { adjustSatisfaction } from './economy.mjs?v=37';
 import { activeFestival } from './festival.mjs?v=19';
 import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=37';
@@ -19,9 +19,9 @@ import {
 } from './model.mjs?v=37';
 import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=37';
 import {
-  fmt, money, moneyParts, signClass, percent, buildView, lineView, fleetView, financeView, financeResults, liveLine,
+  fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=38';
+} from './views.mjs?v=39';
 
 const saveKey = 'haeon-metro-v3';
 const previousKeys = ['haeon-metro-v2','haeon-metro-v1'];
@@ -802,22 +802,7 @@ function toggleDraftStop(id) {
 
 function pickDraftStop(id) {
   const working = draft;
-  const plan = prepareRouteDraft(state,draft);
-  const endpoint = id===plan.stops[0] || id===plan.stops.at(-1);
-  const extending = draft.original && draft.side!=='edit';
-  const closingEnd = extending && draft.stops.length ?
-    id===(plan.end==='first' ? plan.stops.at(-1) : plan.stops[0]) : endpoint;
-  if (!draft.circular && plan.stops.length>=3 && closingEnd && (draft.original || id===plan.stops[0])) {
-    confirmRoute('순환선으로 변경하시겠습니까?', '처음 역과 끝 역을 연결합니다. 기본 운행 방향은 시계 방향입니다.', '순환선으로 변경',()=>{
-      if (draft!==working) return;
-      draft.circular = true;
-      draft.loopDirection = 'cw';
-      showPanel();
-      render();
-    });
-    return;
-  }
-  if (extending && draft.original.stops.includes(id)) return toast('이미 이 노선에 포함된 역입니다.');
+  if (draft.original && draft.side !== 'edit' && draft.original.stops.includes(id)) return toast('이미 이 노선에 포함된 역입니다.');
   if (state.stations[id] || draft.stops.includes(id)) return toggleDraftStop(id);
   const site = state.city.sites[id];
   confirmRoute('역이 건설되지 않았습니다',site.name+'역도 함께 건설하시겠습니까? 역 건설비 '+money(site.cost)+'은 노선 공사 때 함께 결제합니다.','역 추가',()=>{
@@ -861,9 +846,8 @@ function finishDraft() {
     state.stations[id] = {facility:null,builtAt:state.hours};
     rewardStationRequest(state,id);
   }
-  const wasCircular = line.circular;
   line.circular = circular;
-  if (circular) line.loopDirection = draft.loopDirection ?? line.loopDirection ?? (wasCircular ? 'both' : 'cw');
+  if (circular) line.loopDirection ??= original ? 'both' : 'cw';
   if (original) {
     line.stops = plan.stops;
     line.track = quote.segments;
@@ -1669,10 +1653,9 @@ panel.addEventListener('click',event => {
     return;
   }
   if (action === 'extend-from-site') {
-    const lines=state.lines.filter(line=>!line.circular && !line.stops.includes(selected));
+    const lines = extendableLines(state,selected);
     if (!lines.length) return;
-    $('extension-line').replaceChildren(...lines.map(line=>new Option(line.name,line.id)));
-    routeChoice.returnValue='';
+    $('extension-lines').innerHTML = lineChoices(state,lines,'choose-extension');
     routeChoice.showModal();
     return;
   }
@@ -1703,12 +1686,14 @@ panel.addEventListener('click',event => {
     commit();
   }
 });
-routeChoice.addEventListener('close',()=>{
-  if (routeChoice.returnValue!=='choose' || state.gameOver) return;
-  const line=state.lines.find(item=>item.id===Number($('extension-line').value));
-  if (!line || line.circular || line.stops.includes(selected)) return;
-  currentLine=line.id;
-  currentKind='local';
+routeChoice.addEventListener('click',event=>{
+  const choice = event.target.closest('[data-action="choose-extension"]');
+  if (!choice || state.gameOver) return;
+  const line = extendableLines(state,selected).find(item => item.id === Number(choice.dataset.value));
+  if (!line) return;
+  routeChoice.close();
+  currentLine = line.id;
+  currentKind = 'local';
   changeTab('lines');
   actions['extend-line']();
   render();

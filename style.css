@@ -554,6 +554,9 @@ input[type="checkbox"] { accent-color: #14604f; width: 16px; height: 16px; margi
 .operating-lines .line-name { min-width:0; overflow-wrap:anywhere; }
 .operating-lines .line-tag,.operating-lines .line-crowding { flex:none; white-space:nowrap; }
 .operating-lines small { margin-top:1px; }
+#route-choice { width:min(410px,calc(100% - 24px)); max-height:85dvh; padding:12px; overflow:auto; }
+#route-choice h2 { margin:0 0 8px; font-size:1.15rem; }
+#route-choice .dialog-actions { margin-top:8px; }
 .fleet-picker label { min-height:25px; }
 [data-form="fare"] { flex-wrap:wrap; }
 [data-form="fare"] label { min-width:95px; }

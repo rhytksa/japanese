@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2925293010111348"
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2925293010111348"
      crossorigin="anonymous"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#edf0e8">
   <meta name="description" content="역과 주변시설을 짓고 지하철을 운행하는 도시철도 경영 게임.">
   <title>우리동네 지하철</title>
-  <link rel="stylesheet" href="style.css?v=38">
-  <script src="game.js?v=38" type="module"></script>
+  <link rel="stylesheet" href="style.css?v=39">
+  <script src="game.js?v=39" type="module"></script>
 </head>
 <body>
   <main class="shell">
@@ -180,11 +180,9 @@
       </form>
     </dialog>
     <dialog id="route-choice" aria-labelledby="route-choice-title">
-      <form method="dialog">
-        <h2 id="route-choice-title">연장할 노선 선택</h2>
-        <label class="train-settings">노선<select id="extension-line" autofocus></select></label>
-        <div class="dialog-actions"><button value="cancel">취소</button><button class="primary" value="choose">선택</button></div>
-      </form>
+      <h2 id="route-choice-title">연장할 노선 선택</h2>
+      <div id="extension-lines"></div>
+      <form method="dialog" class="dialog-actions"><button value="cancel">취소</button></form>
     </dialog>
     <dialog id="metric-dialog" aria-labelledby="metric-title">
       <h2 id="metric-title">운영 지표 추이</h2>
@@ -279,5 +277,5 @@
       </form>
     </dialog>
   </main>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a61fdae99a50703d',t:'MTc5NTkzNjg4Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a61fdae99a50703d',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</body>
 </html>
