@@ -23,7 +23,7 @@ import {
   incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
 } from './views.mjs?v=39';
 
-const FIREBASE_DB_URL = 'https://https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
+const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
 function getKstInfo(ts = Date.now()) {
   const kst = new Date(ts + 9 * 3600 * 1000);
