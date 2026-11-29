@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#edf0e8">
+  <meta name="description" content="역과 주변시설을 짓고 지하철을 운행하는 도시철도 경영 게임.">
+  <title>우리동네 지하철</title>
+  <link rel="stylesheet" href="style.css?v=38">
+  <script src="game.js?v=38" type="module"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true"><i></i></span>
+        <h1>우리동네 지하철</h1>
+      </div>
+      <div class="clock-box">
+        <div class="clock"><span id="day">1일차</span><strong id="time">06:00</strong></div>
+        <span id="free-mode-label" class="night-label" hidden>자유모드</span>
+        <span id="night-label" class="night-label" aria-label="운행 종료 시간대" hidden>NIGHT</span>
+      </div>
+      <div class="speed-controls" role="group" aria-label="시간 속도">
+        <button type="button" data-speed="0" aria-pressed="true">일시정지</button>
+        <button type="button" data-speed="1" aria-pressed="false">운행 시작</button>
+        <button type="button" data-speed="2" aria-pressed="false">×2</button>
+        <button type="button" data-speed="4" aria-pressed="false">×4</button>
+        <button type="button" data-speed="8" aria-pressed="false">×8</button>
+      </div>
+      <div class="sound-controls" aria-label="소리 설정">
+        <button type="button" id="music" aria-pressed="false">배경음</button>
+        <button type="button" id="effects" aria-pressed="false" title="건설, 승하차, 중대·소규모 민원 알림음 켜기 또는 끄기">효과음</button>
+      </div>
+    </header>
+
+
+
+    <div id="operation-guide" class="operation-guide" hidden>
+      <p id="operation-reason" role="status"></p>
+      <div class="operation-actions">
+        <button type="button" id="operation-next" class="secondary"></button>
+        <button type="button" id="time-only" class="secondary">시간만 진행</button>
+        <button type="button" id="operation-dismiss" class="secondary">닫기</button>
+      </div>
+    </div>
+    <div class="layout">
+      <section class="map-card" aria-labelledby="map-title">
+        <header class="map-head">
+          <div><h2 id="map-title">해온시 노선도</h2><p id="map-hint">지도에서 건설할 지역을 선택하세요.</p></div>
+          <div class="map-head-actions">
+            <button type="button" id="morning-news" class="secondary" hidden>오늘 기사 보기</button>
+            <button type="button" id="open-online-rankings" class="secondary">온라인 랭킹 보기</button>
+          </div>
+        </header>
+        <div class="map" id="map" tabindex="0" aria-label="해온시 지도. 드래그 또는 방향키로 이동합니다.">
+          <canvas id="terrain" aria-hidden="true"></canvas>
+          <canvas id="tracks" aria-hidden="true"></canvas>
+          <canvas id="trains" aria-hidden="true"></canvas>
+          <div class="map-hud">
+            <section class="stats" aria-label="운영 현황">
+      <div class="satisfaction-card"><span>만족도</span><strong id="satisfaction">75<small>점</small></strong></div>
+      <div class="hud-cash"><span>자금</span><strong id="cash">4,200<small>만 원</small></strong></div>
+      <div><span>지난 1시간 손익</span><strong id="net">0<small>만 원</small></strong></div>
+      <div class="today-card"><span>오늘 승객</span><strong id="today-riders">0<small>명</small></strong></div>
+      <div><span>누적 승객</span><strong id="riders">0<small>명</small></strong></div>
+      <div class="hud-load"><span>혼잡도</span><strong id="load">0<small>%</small></strong></div>
+      <div><span>누적 환승</span><strong id="transfers">0<small>명</small></strong></div>
+      <div><span>도시 인구</span><strong id="population">0<small>명</small></strong></div>
+      <div class="hud-score"><span>운영 점수</span><strong id="score">0<small>점</small></strong></div>
+      <div class="hud-share"><span>지하철 분담률</span><strong id="share">0<small>%</small></strong></div>
+    </section>
+            <section id="first-run-guide" class="first-run-guide" aria-label="첫 운행 목표" hidden>
+              <div class="tutorial-copy"><div class="tutorial-meta"><strong id="first-run-stage"></strong><span id="first-run-reward"></span></div>
+              <p id="first-run-instruction" role="status"></p></div>
+              <button id="first-run-action" type="button" class="secondary"></button>
+              <button id="first-run-dismiss" type="button" class="secondary" aria-label="첫 운행 안내 닫기">×</button>
+            </section>
+            <div id="hud-details" class="hud-details">
+              <button type="button" id="hud-toggle" aria-expanded="false" aria-controls="hud-detail-content">상태 상세</button>
+              <section id="hud-detail-content" aria-labelledby="hud-detail-title" hidden>
+                <header class="status-panel-header">
+                  <h2 id="hud-detail-title">상태 상세</h2>
+                  <button id="close-status" type="button" aria-label="상태 상세 닫기">×</button>
+                </header>
+                <div id="hud-detail-body"></div>
+              </section>
+            </div>
+            <section id="incident" aria-label="접수된 민원 (가로 스크롤)" tabindex="0" hidden></section>
+            <button type="button" id="incident-open" aria-haspopup="dialog" aria-controls="incident-dialog" hidden></button>
+            <button type="button" id="map-tools-toggle" aria-expanded="false" aria-controls="map-tools">지도 도구</button>
+            <div id="map-tools">
+        <div class="left-tools">
+        <div class="map-toolbar" aria-label="지도 조작">
+          <div class="zoom-controls">
+            <button type="button" id="zoom-out" aria-label="지도 축소">−</button>
+            <button type="button" id="zoom-in" aria-label="지도 확대">＋</button>
+            <button type="button" id="zoom-fit">전체</button>
+            <button type="button" id="new-outskirts">외곽역</button>
+          </div>
+        </div>
+        <div class="map-controls" id="map-controls">
+          <div class="map-modes" aria-label="지도 표시">
+            <button type="button" data-map-mode="routes" aria-pressed="true">노선도</button>
+            <button type="button" data-map-mode="crowding" aria-pressed="false">혼잡도</button>
+          </div>
+          <label id="map-line-field" hidden><span class="visually-hidden">혼잡도 표시 노선</span><select id="map-line"></select></label>
+          <button type="button" id="crowding-toggle" aria-controls="crowding-report" aria-expanded="false" hidden>구간 상세</button>
+        </div>
+
+          </div>
+          </div>
+          </div>
+          <button id="festival-banner" type="button" class="festival-banner" hidden></button>
+          <details id="night-log" class="night-log" hidden aria-label="하루 운영 정산">
+            <summary><span>NIGHT · 운영 정산</span><span class="night-close">× 닫기</span></summary>
+            <section id="night-report" class="night-report"></section>
+          </details>
+          <div id="plots" aria-label="도시 개발 부지" hidden></div>
+          <div id="sites" aria-label="지하철역 및 건설 후보지"></div>
+          <div id="lots" aria-label="역 주변 시설과 빈 부지"></div>
+          <button type="button" id="draft-summary" class="secondary draft-summary" hidden></button>
+          <details id="map-legend" class="map-legend"><summary>범례</summary>
+        <footer class="map-key" id="route-key">
+          <span><i class="key-site"></i> 건설 후보지</span>
+          <span><i class="key-built"></i> 지하철역</span>
+          <span><i class="key-passengers"></i> 대기 승객</span>
+          <span><i class="key-live"></i> 운행 노선</span>
+          <span><i class="key-spare"></i> 유휴 선로</span>
+          <span><i class="key-underground"></i> 지하 선로</span>
+          <span><i class="key-siding"></i> 대피선</span>
+          <span><i class="key-express">급</i> 급행 정차</span>
+          <span><i class="key-transfer">◎</i> 환승역</span>
+        </footer>
+          </details>
+        <section class="crowding-report" id="crowding-report" aria-label="노선 구간별 혼잡도" hidden>
+          <div class="crowding-key" aria-label="구간 색상 범례">
+            <span><i class="load-clear"></i> 여유 60% 미만</span>
+            <span><i class="load-busy"></i> 보통 60–89%</span>
+            <span><i class="load-crowded"></i> 혼잡 90% 이상</span>
+            <span><i class="load-unknown"></i> 기록 없음</span>
+          </div>
+          <div id="crowding-details"></div>
+        </section>
+      <aside id="desktop-dock" class="panel edge-panel" aria-label="철도 운영실">
+        <div class="tabs" aria-label="관리 메뉴">
+          <button type="button" id="tab-build" data-tab="build" aria-pressed="false">건설</button>
+          <button type="button" id="tab-city" data-tab="city" aria-pressed="false">도시</button>
+          <button type="button" id="tab-lines" data-tab="lines" aria-pressed="false">노선</button>
+          <button type="button" id="tab-fleet" data-tab="fleet" aria-pressed="false">차량</button>
+          <button type="button" id="tab-maintenance" data-tab="maintenance" aria-label="시설" aria-pressed="false">시설</button>
+          <button type="button" id="tab-career" data-tab="career" aria-pressed="false">기록</button>
+          <button type="button" id="tab-finance" data-tab="finance" aria-pressed="false">재정</button>
+        </div>
+        <div id="panel-sheet" hidden>
+          <button type="button" id="close-panel" aria-label="상세 닫기">×</button>
+          <section id="panel-body" aria-label="선택한 관리 메뉴"></section>
+        </div>
+      </aside>
+        </div>
+        <aside id="mobile-dock" class="mobile-dock" aria-label="철도 운영실" hidden></aside>
+      </section>
+    </div>
+    <footer class="game-footer">
+      <span>기본 속도에서 실제 1초 = 게임 4분 · 이 브라우저에 자동 저장</span>
+      <div class="footer-actions">
+        <button type="button" id="first-run-help">첫 운행 안내</button>
+        <button type="button" id="reset">새 게임</button>
+      </div>
+    </footer>
+    <p class="toast" id="toast" role="status" hidden></p>
+    <dialog id="route-confirm" aria-labelledby="route-confirm-title">
+      <form method="dialog">
+        <h2 id="route-confirm-title"></h2>
+        <p id="route-confirm-description"></p>
+        <div class="dialog-actions"><button value="cancel" autofocus>취소</button>
+          <button id="route-confirm-accept" class="primary" value="accept"></button></div>
+      </form>
+    </dialog>
+    <dialog id="route-choice" aria-labelledby="route-choice-title">
+      <form method="dialog">
+        <h2 id="route-choice-title">연장할 노선 선택</h2>
+        <label class="train-settings">노선<select id="extension-line" autofocus></select></label>
+        <div class="dialog-actions"><button value="cancel">취소</button><button class="primary" value="choose">선택</button></div>
+      </form>
+    </dialog>
+    <dialog id="metric-dialog" aria-labelledby="metric-title">
+      <h2 id="metric-title">운영 지표 추이</h2>
+      <div id="metric-options" class="button-row" aria-label="지표 선택"></div>
+      <p id="metric-value" role="status"></p>
+      <canvas id="metric-chart" width="600" height="260" role="img"></canvas>
+      <p id="metric-period"></p>
+      <form method="dialog" class="dialog-actions"><button>닫기</button></form>
+    </dialog>
+    <dialog id="first-run-dialog" aria-labelledby="first-run-title">
+      <h2 id="first-run-title">첫 운행 안내</h2>
+      <ol>
+        <li>지도에서 주거지와 업무지구에 역을 하나씩 지으세요.</li>
+        <li>노선 메뉴에서 지은 역 두 곳을 정차 순서대로 선택하고 건설하세요.</li>
+        <li>기본 지급된 2량 열차를 완행에 배정하세요. 차량 메뉴에서 열차를 추가 구매할 수 있습니다.</li>
+        <li>운행 시작을 눌러 첫 승객을 태우세요.</li>
+      </ol>
+      <form method="dialog" class="dialog-actions"><button>닫기</button></form>
+    </dialog>
+    <dialog id="morning-dialog" aria-labelledby="morning-title">
+      <form method="dialog">
+        <div id="morning-content"></div>
+        <div class="dialog-actions"><button value="close">닫기</button></div>
+      </form>
+    </dialog>
+    <dialog id="sale-dialog" aria-labelledby="sale-title">
+      <form method="dialog">
+        <h2 id="sale-title">중고 차량 판매</h2>
+        <p id="sale-summary"></p>
+        <div class="dialog-actions"><button value="cancel" autofocus>취소</button><button id="confirm-sale" value="sell" class="primary">판매 확정</button></div>
+      </form>
+    </dialog>
+    <dialog id="night-inspection-dialog" aria-labelledby="night-inspection-title">
+      <h2 id="night-inspection-title" tabindex="-1" autofocus>야간 시설 점검</h2>
+      <div id="night-inspection-options"></div>
+      <form method="dialog" class="dialog-actions"><button>닫기</button></form>
+    </dialog>
+    <dialog id="incident-dialog" aria-labelledby="incident-title">
+      <header><h2 id="incident-title" tabindex="-1" autofocus>민원 대응</h2>
+        <form method="dialog"><button type="submit" aria-label="민원 대응 닫기">×</button></form>
+      </header>
+      <div id="incident-detail"></div>
+      <nav id="incident-nav" aria-label="다른 민원 보기" hidden>
+        <button type="button" id="incident-prev" class="secondary">이전</button>
+        <span id="incident-page" role="status"></span>
+        <button type="button" id="incident-next" class="secondary">다음</button>
+      </nav>
+    </dialog>
+    <dialog id="game-over-dialog" aria-labelledby="game-over-title">
+      <h2 id="game-over-title">철도 운영 종료</h2>
+      <p id="game-over-reason"></p>
+      <p id="game-over-ranking" role="status"></p>
+      <form id="final-ranking-form">
+        <label class="city-name-label">랭킹에 표시할 이름<input id="ranking-nickname" maxlength="20" required autocomplete="off"></label>
+        <p>등록하면 이름, 도시명, 운영 실적이 공개됩니다.</p>
+        <button type="submit" class="primary">온라인 기록 등록</button>
+      </form>
+      <div class="dialog-actions game-over-actions">
+        <button id="game-over-view" type="button">기록 남기지 않기</button>
+        <button id="game-over-rankings" type="button">온라인 랭킹 보기</button>
+        <button id="game-over-exchange" type="button" hidden>점수로 만족도 회복</button>
+        <button id="play-free" type="button">자유모드로 계속</button>
+        <button id="game-over-reset" type="button">새 게임</button>
+      </div>
+    </dialog>
+    <dialog id="satisfaction-exchange-dialog" aria-labelledby="satisfaction-exchange-title">
+      <h2 id="satisfaction-exchange-title">운영점수를 만족도로 교환</h2>
+      <p>운영점수 10,000점으로 만족도 1점을 회복하고 한 번만 운영을 재개할 수 있습니다.</p>
+      <p id="satisfaction-exchange-balance"></p>
+      <form id="satisfaction-exchange-form">
+        <div class="dialog-actions">
+          <button type="submit" form="satisfaction-exchange-cancel">취소</button>
+          <button type="submit" class="primary" id="satisfaction-exchange-confirm">교환하기</button>
+        </div>
+      </form>
+      <form id="satisfaction-exchange-cancel" method="dialog"></form>
+    </dialog>
+    <dialog id="online-rank-dialog" aria-labelledby="online-rank-title">
+      <h2 id="online-rank-title">온라인 랭킹</h2>
+      <section id="online-rank-content" aria-label="기간별 온라인 랭킹"></section>
+      <form method="dialog" class="dialog-actions">
+        <button id="ranking-reset" type="button" hidden>새 게임</button>
+        <button>닫기</button>
+      </form>
+    </dialog>
+    <dialog id="reset-dialog">
+      <form method="dialog">
+        <h2>새 도시를 시작할까요?</h2>
+        <label class="city-name-label">도시 이름<input id="city-name-input" maxlength="18" value="해온시" required></label>
+        <p>새 지도에서 시작하며 현재 건설과 운행 기록은 초기화됩니다.</p>
+        <div class="dialog-actions"><button value="cancel" autofocus>계속하기</button><button value="reset" class="primary">새 게임 시작</button></div>
+      </form>
+    </dialog>
+  </main>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a61fdae99a50703d',t:'MTc5NTkzNjg4Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a61fdae99a50703d',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
