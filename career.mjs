@@ -81,7 +81,7 @@ export function recordMetricHistory(state) {
   if (history.length>168) history.splice(0,history.length-168);
 }
 
-export const requestReward = { points:1, hours:0 };
+export const requestReward = { points:12, hours:6 };
 
 export function dailyStationRequest(state) {
   const day = Math.floor(state.hours/24)+1;
@@ -127,7 +127,7 @@ export function cityNews(state) {
   if (candidate) stories.unshift([
     candidate.name+(request.fulfilled ? '역 신설 · 주민 요청 달성' : ' 주민들, 지하철역 신설 요청'),
     request.fulfilled ? '주민들이 역 신설을 반기고 있습니다.' :
-      '오늘 이곳에 역을 지으면 만족도가 최대 '+requestReward.points+'점 오릅니다. '
+      '오늘 이곳에 역을 지으면 만족도가 최대 '+requestReward.points+'점 오릅니다. 효과는 게임 시간 '+requestReward.hours+'시간 동안 유지됩니다.'
   ]);
   if (state.riders) stories.push(['시민들 “지하철이 생겨 이동이 편해졌어요”','누적 '+state.riders.toLocaleString('ko-KR')+'명이 지하철을 이용했습니다.']);
   if (!stories.length) stories.push(['새 철도 운영 계획 발표','시민들이 첫 노선을 기다리고 있습니다.']);

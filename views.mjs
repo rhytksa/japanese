@@ -472,27 +472,12 @@ export function statusView(state,population,metro,minute) {
 export function morningView(state) {
   const news = cityNews(state);
   const report = state.previousDay;
-  const logs = state.satisfactionLogs ?? [];
-  const logHtml = logs.length
-    ? logs.map(entry => row(
-        escapeHtml(entry.day + '일차 ' + entry.time + ' · ' + entry.reason),
-        '<strong class="' + signClass(entry.change) + '">' + signed(entry.change) + '점</strong>'
-      )).join('')
-    : row(
-        escapeHtml(state.satisfactionReason ?? '운행 시작 후 매 시간 승객 평가가 반영됩니다.'),
-        '<strong class="' + signClass(state.satisfactionChange ?? 0) + '">' + signed(state.satisfactionChange ?? 0) + '점</strong>'
-      );
-
   return '<h2 id="morning-title">'+escapeHtml(state.city.name)+' 시민일보</h2>' +
     copy(fmt(news.day)+'일차 · 아침 운영일지') +
     (report ? '<div class="morning-report"><h3>전날 운영 실적</h3>' +
       row('승객 / 운영 손익','<strong>'+fmt(report.riders)+'명 · '+money(report.profit,true)+'</strong>') +
       row('만족도 변화 / 최고 혼잡도','<strong>'+signed(report.satisfactionChange)+'점 · '+
         (report.peak === null ? '기록 없음' : percent(report.peak))+'</strong>') + '</div>' : '') +
-    '<div class="morning-report"><h3>승객 만족도 상승·하락 사유 (현재 ' + fmt(state.satisfaction) + '점)</h3>' +
-      logHtml +
-      hint('※ 배차 지연·혼잡(90% 이상)·미해결 민원이 있으면 하락하고, 원활한 수송·역 주변 편의시설·야간/첫차 운행·주민 요청 달성 시 상승합니다.') +
-    '</div>' +
     news.stories.map(([title,body],index)=>{
       const requested = index === 0 && news.request.id !== null && !news.request.fulfilled;
       return '<article class="news-story'+(requested ? ' station-request' : '')+'"><strong>'+escapeHtml(title)+'</strong>'+

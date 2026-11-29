@@ -42,7 +42,6 @@ export function migrateSatisfaction(state) {
   state.satisfactionRules = 3;
 }
 
-JavaScript
 export function adjustSatisfaction(state,delta,reason) {
   const prior = state.satisfaction ?? initialSatisfaction;
   const bonus = (state.stationRequestBonuses ?? []).reduce((sum,entry)=>sum+entry.points,0);
@@ -52,13 +51,6 @@ export function adjustSatisfaction(state,delta,reason) {
   state.satisfaction = Math.round(Math.max(0,Math.min(100,base+bonus))*10)/10;
   state.satisfactionChange = Math.round((state.satisfaction-prior)*10)/10;
   state.satisfactionReason = reason;
-  if (state.satisfactionChange !== 0 && reason) {
-    const logs = (state.satisfactionLogs ??= []);
-    const day = Math.floor((state.hours ?? 6)/24)+1;
-    const hour = String((state.hours ?? 6)%24).padStart(2,'0')+':00';
-    logs.unshift({ day, time:hour, change:state.satisfactionChange, reason });
-    if (logs.length > 8) logs.length = 8;
-  }
   if (state.satisfaction === 0 && !state.gameOver && !state.freeMode) {
     state.gameOver = true;
     state.gameOverReason = 'satisfaction';
