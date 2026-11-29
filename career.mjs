@@ -106,14 +106,6 @@ export function expireStationRewards(state) {
   delete state.stationRequestBonuses;
 }
 
-export function expireStationRewards(state) {
-  const bonuses = state.stationRequestBonuses ?? [];
-  const expired = bonuses.filter(bonus=>bonus.expires<=state.hours);
-  if (!expired.length) return;
-  state.stationRequestBonuses = bonuses.filter(bonus=>bonus.expires>state.hours);
-  adjustSatisfaction(state,0,'역 신설 만족도 보너스 종료');
-}
-
 export function cityNews(state) {
   const request = dailyStationRequest(state);
   const day = request.day;
