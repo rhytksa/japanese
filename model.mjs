@@ -76,7 +76,7 @@ export const roundMoney = value => Math.round(value * 1000) / 1000;
 export const serviceKey = (id, kind) => id + ':' + kind;
 
 const defaultService = (kind = 'local') => ({
-  enabled:kind === 'local', interval:6, start:7, end:22, trains:[]
+  enabled:kind === 'local', interval:6, start:6, end:22, trains:[]
 });
 export const tutorialReward = 25;
 
