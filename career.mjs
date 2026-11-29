@@ -45,14 +45,15 @@ export function canResumeWithPoints(state) {
 }
 
 export function satisfactionExchangeLimit(state) {
-  return Number(Boolean(canResumeWithPoints(state) && scoreCard(state).score >= satisfactionExchangeRate));
+  if (!canResumeWithPoints(state)) return 0;
+  return Math.min(100, Math.floor(scoreCard(state).score / satisfactionExchangeRate));
 }
 
 export function exchangeSatisfaction(state,gain) {
   if (!Number.isInteger(gain) || gain<1 || gain>satisfactionExchangeLimit(state)) return false;
   state.scoreSpent = (state.scoreSpent ?? 0)+gain*satisfactionExchangeRate;
   state.revivalUsed = true;
-  adjustSatisfaction(state,gain,'운영점수로 한 차례 운영 재개');
+  adjustSatisfaction(state,gain,'운영점수 '+gain+'만 점 환산으로 운영 재개');
   state.gameOver = false;
   delete state.gameOverReason;
   delete state.finalScore;
