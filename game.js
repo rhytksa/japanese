@@ -1422,8 +1422,10 @@ const recoverWithPoints = $('game-over-exchange');
 const exchangeDialog = $('satisfaction-exchange-dialog');
 const exchangeForm = $('satisfaction-exchange-form');
 function updateSatisfactionExchange() {
-  $('satisfaction-exchange-confirm').disabled = !satisfactionExchangeLimit(state);
-  $('satisfaction-exchange-balance').textContent = '보유 운영점수 '+fmt(scoreCard(state).score)+'점';
+  const gain = satisfactionExchangeLimit(state);
+  $('satisfaction-exchange-confirm').disabled = !gain;
+  $('satisfaction-exchange-confirm').textContent = gain ? '만족도 '+fmt(gain)+'점으로 환산해 재개' : '점수 부족';
+  $('satisfaction-exchange-balance').textContent = '보유 운영점수 '+fmt(scoreCard(state).score)+'점 (최대 +'+fmt(gain)+'점 환산 가능)';
 }
 
 function openSatisfactionExchange() {
@@ -1472,12 +1474,13 @@ function openMetrics(key) {
 
 exchangeForm.addEventListener('submit',event=>{
   event.preventDefault();
-  if (!exchangeSatisfaction(state,1)) return;
+  const gain = satisfactionExchangeLimit(state);
+  if (!exchangeSatisfaction(state,gain)) return;
   exchangeDialog.close();
   gameOverAnnounced = false;
   finalDialog.close();
   commit();
-  toast('운영점수 '+fmt(satisfactionExchangeRate)+'점 사용 · 만족도 1점으로 운영을 재개할 수 있습니다.');
+  toast('운영점수 '+fmt(gain * satisfactionExchangeRate)+'점 사용 · 만족도 '+fmt(gain)+'점으로 운영을 재개합니다.');
 });
 recoverWithPoints.addEventListener('click',openSatisfactionExchange);
 
