@@ -21,7 +21,7 @@ import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraf
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=45';
+} from './views.mjs?v=46';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
