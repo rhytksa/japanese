@@ -56,7 +56,7 @@ export function adjustSatisfaction(state,delta,reason) {
     const day = Math.floor((state.hours ?? 6)/24)+1;
     const hour = String((state.hours ?? 6)%24).padStart(2,'0')+':00';
     logs.unshift({ day, time:hour, change:state.satisfactionChange, reason });
-    if (logs.length > 8) logs.length = 8;
+    if (logs.length > 20) logs.length = 20;
   }
   if (state.satisfaction === 0 && !state.gameOver && !state.freeMode) {
     state.gameOver = true;
