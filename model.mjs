@@ -67,11 +67,12 @@ export const kinds = { local:'완행', express:'급행' };
 export const intervals = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15];
 export const colors = ['#176ab1','#bf4532','#19725f','#8150a4','#8b5b0d','#b03a72','#216c8c','#508034','#a05429','#554db4'];
 export const startCash = 4200;
-export const gameMinutesPerSecond = 4;
+export const gameMinutesPerSecond = 2;
+export const capacityMultiplier = state => state.allowOvercapacity ? 2 : 1;
 export const minuteLength = 1000 / gameMinutesPerSecond;
 export const hourLength = 60 * minuteLength;
 export const sidingCost = 120;
-export const platformDwell = 4.6;
+export const platformDwell = 2.3;
 export const roundMoney = value => Math.round(value * 1000) / 1000;
 export const serviceKey = (id, kind) => id + ':' + kind;
 
@@ -301,8 +302,8 @@ function segmentsFor(state,line,kind,passingStops = []) {
   return stops.slice(1).map((to,i) => {
     const from = stops[i];
     const physical = kind === 'local' ? [from,to] : line.stops.slice(line.stops.indexOf(from),line.stops.indexOf(to)+1);
-    const hold = passingStops.includes(from) || passingStops.includes(to) ? 1.5 : 0;
-    return { from,to,physical,minutes:2.8 * lengthOf(state,physical) + platformDwell + hold };
+    const hold = passingStops.includes(from) || passingStops.includes(to) ? .75 : 0;
+    return { from,to,physical,minutes:1.4 * lengthOf(state,physical) + platformDwell + hold };
   });
 }
 export function serviceMinutes(state,line,kind) {
@@ -310,7 +311,7 @@ export function serviceMinutes(state,line,kind) {
 }
 function roundTripMinutes(segments,circular) {
   const minutes = segments.reduce((sum,leg) => sum + leg.minutes,0);
-  return circular ? minutes : 6 + 2 * minutes;
+  return circular ? minutes : 3 + 2 * minutes;
 }
 export function inWindow(hour, { start, end }) {
   return start < end ? hour >= start && hour < end : start > end && (hour >= start || hour < end);
@@ -367,7 +368,7 @@ export function serviceInfo(state, line, kind, time = state.hours, ignoreInciden
   const cost = active ? roundMoney(3 + lengthOf(state,routePath(line)) * .34 + 3.5 * Math.sqrt(10/headway) +
     fleet.reduce((sum, train) => sum + 2.3 + train.cars * .8, 0)) : 0;
   return { active, key:serviceKey(line.id, kind), line, kind, stops, assigned, fleet, capacity, headway, plannedHeadway, roundTrip, required, cost,
-    directions, clockwise, segments:segmentTimes, passingDelay:passing.length * 6 };
+    directions, clockwise, segments:segmentTimes, passingDelay:passing.length * 3 };
 }
 
 export function startOperation(state,preferredLine) {
@@ -476,7 +477,7 @@ function timeDemand(hour) {
   return .93;
 }
 
-function buildGraph(services, closedStations, expressFare) {
+function buildGraph(services, closedStations, expressFare, multiplier = 1) {
   const nodes = [];
   const stops = new Map();
   function addEdge(from, to, minutes, leg = null) {
@@ -497,8 +498,8 @@ function buildGraph(services, closedStations, expressFare) {
     for (const { from, to, physical, minutes } of service.segments) {
       const forward = service.directions?.[1].capacity ?? service.capacity;
       const reverse = service.directions?.[-1].capacity ?? service.capacity;
-      if (forward) addEdge(indexes.get(from), indexes.get(to), minutes, { service, capacity:forward, remaining:forward, from, to, physical, minutes });
-      if (reverse) addEdge(indexes.get(to), indexes.get(from), minutes, { service, capacity:reverse, remaining:reverse, from:to, to:from, physical:[...physical].reverse(), minutes });
+      if (forward) addEdge(indexes.get(from), indexes.get(to), minutes, { service, capacity:forward, limit:forward*multiplier, remaining:forward*multiplier, from, to, physical, minutes });
+      if (reverse) addEdge(indexes.get(to), indexes.get(from), minutes, { service, capacity:reverse, limit:reverse*multiplier, remaining:reverse*multiplier, from:to, to:from, physical:[...physical].reverse(), minutes });
     }
   }
   for (const entries of stops.values()) {
@@ -621,7 +622,7 @@ function serve(state,legs,volume,totals,fare,expressFare) {
     leg.remaining -= seats;
     const service = totals.services[leg.service.key];
     if (leg.service.kind==='express') expressService ??= service;
-    const load = (leg.capacity - leg.remaining) / leg.capacity;
+    const load = (leg.limit - leg.remaining) / leg.capacity;
     if (load > service.load) {
       service.load = load;
       service.busiest = [leg.from,leg.to];
@@ -667,7 +668,7 @@ function recordSegments(graph) {
       for (const [index,from] of leg.physical.slice(0,-1).entries()) {
         const key = segmentKey(from,leg.physical[index+1]);
         const direction = segments[key] ??= { count:0, capacity:0 };
-        direction.count += leg.capacity - leg.remaining;
+        direction.count += leg.limit - leg.remaining;
         direction.capacity += leg.capacity;
       }
     }
@@ -710,7 +711,7 @@ export function simulateHour(state, time = state.hours, ignoreIncident = false) 
     totals.cost += service.cost;
   }
   const closed = ignoreIncident ? new Set() : affectedTargets(state,'station');
-  const graph = buildGraph(actives,closed,expressFare);
+  const graph = buildGraph(actives,closed,expressFare,capacityMultiplier(state));
   const groups = demandGroups(state,graph,time,ignoreIncident);
 
   // Give each origin–destination group one partial allocation before filling remaining space.
@@ -773,9 +774,10 @@ function majorEvent(state,active,services,population,hour) {
   let worst = null;
   for (const service of active) {
     const result = services[service.key];
-    if (!result || result.crowdManaged || !severeCongestion(result) || pendingCrowding.has(service.line.id)) continue;
+    if (!result || result.crowdManaged || !(severeCongestion(result) || result.load > 1) || pendingCrowding.has(service.line.id)) continue;
     streaks[service.key] = (state.congestionHours?.[service.key] ?? 0)+1;
-    if (streaks[service.key]>=3 && (!worst || result.waiting>worst.waiting)) worst = { service,waiting:result.waiting };
+    const severity = result.waiting + Math.max(0,result.load-1)*100;
+    if (streaks[service.key]>=3 && (!worst || severity>worst.severity)) worst = { service,waiting:result.waiting,load:result.load,severity };
   }
   state.congestionHours = streaks;
   if (!active.length || majorCooldown(state)) return null;
@@ -784,33 +786,35 @@ function majorEvent(state,active,services,population,hour) {
   const trainWear = trains.map(train=>assetWear(state,train,train.purchasedAt ?? state.hours));
   const wear = (Math.max(0,...lineWear)+Math.max(0,...trainWear))/2;
   const inspection = state.maintenance?.inspections ? inspectionRiskFactor : 1;
-  const crowding = worst ? Math.min(1,worst.waiting/70) : 0;
+  const overload = state.allowOvercapacity ? Math.max(0,...Object.values(services).map(r=>r.crowdManaged ? 0 : r.load-1)) : 0;
+  const crowding = worst ? Math.min(1,worst.severity/70) : 0;
   const populationRisk = Math.min(1.5,population/100000);
-  const chance = Math.min(.056,.017+.010*populationRisk+.017*wear+.014*crowding);
+  const chance = Math.min(.056,.017+.010*populationRisk+.017*wear+.014*crowding)*(1+2.5*overload);
   if (random(state)>=chance) return null;
 
   const candidate = (kind,target,label,weight,risk = 1) => ({kind,target,label,weight,risk});
+  const pick = list => list[Math.floor(random(state)*list.length)];
   const events = lines.flatMap((line,i)=>{
     const tracks = line.track ?? [];
     const surface = tracks.filter(track=>track.mode === 'surface').length/Math.max(1,tracks.length);
     return [
-      candidate('track',line.id,line.name+' 선로 장애',1+lineWear[i]*2,
+      candidate('track',line.id,line.name+' '+pick(['선로 장애','신호기 작동 불량','분기기 장애','선로 이물질 발견']),1+lineWear[i]*2,
         inspection*nightInspectionRisk(state,'stations',hour,lineWear[i])),
-      candidate('noise',line.id,line.name+' 주민 소음 민원',(.04+surface*.65)*populationRisk)
+      candidate('noise',line.id,line.name+' '+pick(['주민 소음 민원','심야 진동 민원','곡선구간 마찰음 신고']),(.04+surface*.65)*populationRisk)
     ];
   });
   for (const [i,train] of trains.entries()) {
-    events.push(candidate('train',train.id,'차량 '+train.id+' 고장',.8+trainWear[i]*2,
+    events.push(candidate('train',train.id,'차량 '+train.id+' '+pick(['고장','출입문 고장','제동장치 이상','전력장치 이상']),.8+trainWear[i]*2,
       (state.maintenance?.trainInspections ? inspectionRiskFactor : 1)*nightInspectionRisk(state,'trains',hour,trainWear[i])));
   }
   for (const id of new Set(active.flatMap(service=>service.stops))) {
     const station = state.stations[id];
-    events.push(candidate('station',id,stationName(state,id,false)+' 역사 설비 장애',.25,
+    events.push(candidate('station',id,stationName(state,id,false)+' '+pick(['역사 설비 장애','승강장 안전설비 이상','역사 누전 신고','승강장 누수']),.25,
       inspection*nightInspectionRisk(state,'stations',hour,assetWear(state,station,station.builtAt ?? 6))));
   }
   if (worst) {
     const {line} = worst.service;
-    events.push(candidate('crowding',line.id,line.name+' 혼잡으로 인한 미탑승 민원',2+crowding*4));
+    events.push(candidate('crowding',line.id,line.name+(worst.load>1 ? ' 차내 과밀·안전 민원' : ' 혼잡으로 인한 미탑승 민원'),2+crowding*4));
   }
   const pending = new Set(state.incidents.filter(event=>!event.minor).map(event=>event.kind+':'+event.target));
   const available = events.filter(event=>!pending.has(event.kind+':'+event.target));
@@ -827,7 +831,19 @@ const minorEvents = [
   ['역 앞 집회로 출입구 혼잡','통행 안내로 출입구 주변의 혼잡을 정리하고 있습니다.','안내요원 추가 배치',20,2],
   ['승강장 기물 파손','파손된 구역을 통제하고 있습니다.','시설 긴급 복구',35,2],
   ['호우로 역사 일부 침수','물을 빼고 안전을 점검하고 있습니다.','배수 장비와 정비반 투입',44,3],
-  ['차량 내 소란','객실 내 불편 신고가 접수됐습니다.','차량 안내요원 파견',17,1]
+  ['차량 내 소란','객실 내 불편 신고가 접수됐습니다.','차량 안내요원 파견',17,1],
+  ['냉난방 불편','객실 온도가 불편하다는 신고입니다.','냉난방 점검',22,2],
+  ['안내방송 음량 민원','안내방송이 지나치게 크다는 신고입니다.','방송 음량 조정',12,1],
+  ['교통카드 단말기 오류','일부 개찰구에서 결제가 지연됩니다.','단말기 점검',24,2],
+  ['역사 청결 불량','대합실 쓰레기와 악취 신고입니다.','긴급 청소',16,1],
+  ['분실물 신고','승객이 분실물을 찾고 있습니다.','분실물 수색 지원',10,1],
+  ['환승 안내 혼선','환승 안내 표지가 이해하기 어렵다는 신고입니다.','안내 표지 개선',20,2],
+  ['무단 광고물 부착','출입구 주변에 불법 광고물이 붙었습니다.','광고물 철거',15,1],
+  ['객실 조명 불량','일부 객실 조명이 깜빡입니다.','조명 점검',25,2],
+  ['화장실 이용 불편','화장실 관리 상태에 대한 신고입니다.','시설 정비',21,2],
+  ['승강장 줄서기 갈등','승객 간 탑승 순서로 갈등이 발생했습니다.','질서요원 배치',19,1],
+  ['보행약자 이동 불편','승객의 역사 내 이동 지원 요청입니다.','이동 지원요원 파견',18,1],
+  ['출입구 빗물 유입','출입구 바닥이 미끄럽다는 신고입니다.','미끄럼 방지 조치',26,2]
 ];
 
 function equipmentIncident(state,active,hour) {
@@ -925,10 +941,21 @@ export function advanceHour(state) {
     if (!state.gameOver) event ??= majorEvent(state,active,last.services,population,hour);
     if (!state.gameOver && active.length) {
       minorEvent = equipmentIncident(state,active,hour);
-      if (!minorEvent && random(state) < Math.min(.35,.046*population/55000)) {
-        const service = active[Math.floor(random(state)*active.length)];
+      const overloaded = active.filter(s=>state.allowOvercapacity && last.services[s.key]?.load>1 && !last.services[s.key]?.crowdManaged);
+      const excess = Math.max(0,...overloaded.map(s=>last.services[s.key].load-1));
+      const baseMinor = Math.min(.35,.046*population/55000);
+      const minorRoll = minorEvent ? 1 : random(state);
+      if (!minorEvent && minorRoll < baseMinor + .12*excess) {
+        const excessEvent = minorRoll >= baseMinor && overloaded.length > 0;
+        const pool = excessEvent ? overloaded : active;
+        const service = pool[Math.floor(random(state)*pool.length)];
         const station = service.stops[Math.floor(random(state)*service.stops.length)];
-        const [title,detail,action,cost,duration] = minorEvents[Math.floor(random(state)*minorEvents.length)];
+        const choices = excessEvent ? [
+          ['차내 압박 불편','정원 초과로 승객 불편 신고가 접수됐습니다.','혼잡 안내요원 배치',28,2],
+          ['출입문 주변 과밀','출입문 주변 승객 집중으로 안전 신고가 접수됐습니다.','승하차 질서 안내',30,2],
+          ['혼잡으로 인한 승객 갈등','과밀 객실에서 승객 간 갈등이 발생했습니다.','질서요원 파견',24,1]
+        ] : minorEvents;
+        const [title,detail,action,cost,duration] = choices[Math.floor(random(state)*choices.length)];
         minorEvent = reportMinor(state,{target:station,label:stationName(state,station,false)+' · '+title,detail,action,cost,expires:state.hours+duration});
       }
     }
