@@ -5,7 +5,7 @@ import { districtOf, drawDistrict } from './districts.mjs?v=34';
 import { affectedTargets } from './response.mjs?v=49';
 import { passengerMotion } from './platforms.mjs?v=49';
 import { railwayMotion, trackPoint } from './motion.mjs?v=49';
-import { riverAt, coastAt, offshoreIsland, siteVisible } from './city.mjs?v=49';
+import { riverAt, coastAt, offshoreIslands, siteVisible } from './city.mjs?v=49';
 import { areas, kinds, serviceInfo, lineSegments, occupancyBand, routePath, hourLength, simulateHour } from './model.mjs?v=49';
 
 const map = document.getElementById('map');
@@ -112,7 +112,7 @@ function drawTerrain() {
     ctx.fillStyle='#36697a';
     ctx.font='700 12px system-ui, sans-serif';
     ctx.fillText('바다',...p(218,109));
-    const island = offshoreIsland(state.city);
+    for(const island of offshoreIslands(state.city)) {
     const [islandX,islandY] = p(island.x,island.y);
     ctx.beginPath();
     ctx.ellipse(islandX,islandY,island.rx*scale,island.ry*scale,0,0,2*Math.PI);
@@ -125,7 +125,9 @@ function drawTerrain() {
     ctx.textAlign='center';
     ctx.fillText(island.name,islandX,islandY-island.ry*scale*.70);
     ctx.textAlign='start';
+    }
   }
+  if(state.city.lake){const l=state.city.lake;const [x,y]=p(l.x,l.y);ctx.beginPath();ctx.ellipse(x,y,l.rx*scale,l.ry*scale,0,0,2*Math.PI);ctx.fillStyle='#a2cfd8';ctx.fill();ctx.strokeStyle='#ecf4e3';ctx.lineWidth=2;ctx.stroke();}
   for(const key of Object.keys(worldCenters)) {
     const bounds=regionBounds(key);
     const [x,y]=p(bounds.left,bounds.top);
