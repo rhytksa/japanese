@@ -1,18 +1,18 @@
-import { durability, repairQuotes } from './maintenance.mjs?v=54';
-import { maintenance, upkeep, inspectionRiskFactor, nightInspectionFactor, nightInspectionOffers } from './maintenance.mjs?v=54';
-import { trackWork } from './track-work.mjs?v=54';
-import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=54';
-import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=54';
-import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=54';
-import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate, stationLots } from './amenities.mjs?v=54';
-import { averageFare, minFare, maxFare, maxExpressFare, fareStep, currentFare, currentExpressFare, fareDemand, fareExpectations, satisfactionDemand } from './economy.mjs?v=54';
+import { durability, repairQuotes } from './maintenance.mjs?v=55';
+import { maintenance, upkeep, inspectionRiskFactor, nightInspectionFactor, nightInspectionOffers } from './maintenance.mjs?v=55';
+import { trackWork } from './track-work.mjs?v=55';
+import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=55';
+import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=55';
+import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=55';
+import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate, stationLots } from './amenities.mjs?v=55';
+import { averageFare, minFare, maxFare, maxExpressFare, fareStep, currentFare, currentExpressFare, fareDemand, fareExpectations, satisfactionDemand } from './economy.mjs?v=55';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=54';
+import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=55';
 import {
   areas, vehicles, kinds, intervals, colors,
   stationName, potential, serviceInfo, serviceKey, trainAssignments, lineSegments, peakOccupancy, occupancyBand,
   expressReady, passingSections, sidingCost, routePath, usedTrainOffer, prepareRouteDraft, dailyForecast
-} from './model.mjs?v=54';
+} from './model.mjs?v=55';
 
 export const fmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits:1 }).format;
 export function moneyParts(value, withSign = false) {
@@ -455,18 +455,11 @@ export function cityView(state,plot,baseline) {
 }
 
 function goalRows(state) {
-  const day = Math.floor(state.hours/24)+1;
-  return ['west','east'].map(key => {
-    const area = areas[key];
-    const unlocked = state.unlocked.includes(key);
-    const amount = Math.min(state.revenue,area.revenue);
-    const extra = key === 'west' ? '역 ' + Math.min(Object.keys(state.stations).length,area.stations) + '/' + area.stations + '개' :
-      '환승 ' + fmt(Math.min(state.transfers,area.transfers)) + '/' + area.transfers + '명';
-    return row(area.name + ' ' + (unlocked ? '개방' : '해금 목표'),'<strong>' +
-      (unlocked ? '완료' : area.unlockDay+'일차부터 · '+fmt(amount) + '/' + fmt(area.revenue) + '만 원 · ' + extra) + '</strong>') +
-      (unlocked ? '' : button(area.name+' 건설권 · '+money(expansionFees[key]),'buy-permit',key,'secondary',
-        day < area.unlockDay || state.cash < expansionFees[key]));
-  }).join('');
+ const day=Math.floor(state.hours/24)+1,stations=Object.keys(state.stations).length;
+ return ['south','west','east','north'].map(key=>{
+ const a=areas[key],open=state.unlocked.includes(key);
+ return '<section class="goal-group"><strong>'+a.name+' · '+(open?'개방 완료':a.unlockDay+'일차부터')+'</strong>'+(open?'':row('운영 일수',fmt(day)+' / '+a.unlockDay)+row('건설 역',fmt(stations)+' / '+a.stations)+(a.riders?row('누적 승객',fmt(state.riders)+' / '+fmt(a.riders)):row('누적 환승',fmt(state.transfers)+' / '+fmt(a.transfers))))+'</section>';
+ }).join('');
 }
 
 export function financeResults(state,forecast) {
@@ -484,7 +477,7 @@ export function financeResults(state,forecast) {
     row('하루 예상 손익',bankable(forecast.revenue-forecast.cost)) +
     facts('최고 혼잡도',percent(last.load),'지난 1시간 미수송',fmt(last.waiting) + '명') +
     facts('하루 예상 수요',fmt(forecast.riders+forecast.waiting) + '명','하루 예상 최고 혼잡',percent(forecast.load)) +
-    '<h3>도시 확장</h3>' + goalRows(state) + '<h3>최근 거래</h3><div class="ledger">' +
+    '<h3>최근 거래</h3><div class="ledger">' +
     (state.ledger.length ? state.ledger.map(entry => row(escapeHtml(entry.label),bankable(entry.amount))).join('') : copy('아직 거래가 없습니다.')) + '</div>';
 }
 
@@ -584,27 +577,8 @@ function goalGroupsView(state) {
  const list=goals(state), done=g=>!!state.achievedGoals?.[g[0]]||g[1]>=g[2];
  return '<p>달성 '+list.filter(done).length+' / '+list.length+'개</p>'+[...new Set(list.map(g=>g[4]))].map(group=>{const entries=list.filter(g=>g[4]===group);return '<details class="goal-group"><summary>'+group+' · '+entries.filter(done).length+'/'+entries.length+'</summary>'+entries.map(g=>row(g[0]+' · '+fmt(g[3])+'점','<strong>'+(done(g)?'달성':fmt(g[1])+' / '+fmt(g[2]))+'</strong>')).join('')+'</details>';}).join('');
 }
-export function careerView(state,rankings,population) {
-  const score = scoreCard(state);
-  const modes = modeShare(state,population);
-  const news = cityNews(state);
-  const records = rankings.length ? '<div class="rank-scroll"><table><thead><tr>' +
-    ['순위','도시','총점','게임 시각','플레이 시간','자금','만족도','역','노선'].map(label=>'<th>'+label+'</th>').join('') +
-    '</tr></thead><tbody>' + rankings.map((entry,i) => '<tr>' + [
-      i+1,escapeHtml(entry.city),fmt(entry.score),entry.day+'일차 '+String(entry.hour).padStart(2,'0')+':'+String(entry.minute).padStart(2,'0'),
-      Math.floor((entry.playedSeconds ?? 0)/60)+'분 '+(entry.playedSeconds ?? 0)%60+'초',money(entry.cash),fmt(entry.satisfaction)+'점',entry.stations,entry.lines
-    ].map(value=>'<td>'+value+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>' : copy('저장된 랭킹이 없습니다.');
-  return heading('도시 운영 기록',escapeHtml(state.city.name)) +
-    facts('운영 점수',fmt(score.score)+'점','현재 자금',money(state.cash)) +
-    '<section id="online-rankings" aria-label="온라인 도시 랭킹"></section><h3>목표 달성</h3>'+goalGroupsView(state)+
-    copy('목표 최초 달성 시 운영점수 반영 · 전날 분담률 보너스 최대 1,500점') +
-    '<h3>교통 수송 분담률</h3>' + row('지하철 분담률','<strong>'+percent(modes.share)+'</strong>') +
-    row('인구 대비 오늘 지하철 이용 건수','<strong>'+percent(modes.perResident)+'</strong>') +
-    copy('오늘 수송량 · 지하철 '+fmt(modes.metro)+'명 · 버스 약 '+fmt(modes.bus)+'명 · 페리 약 '+fmt(modes.ferry)+'명') +
-    copy('버스·페리 수송량은 모의 추정치입니다. 지하철 대기·이동 시간이 길면 일부 수요를 버스·페리에 빼앗깁니다.') +
-    '<h3>'+escapeHtml(state.city.name)+' 시민일보 · '+news.day+'일차</h3>' +
-    news.stories.map(([title,body])=>'<article class="news-story"><strong>'+escapeHtml(title)+'</strong>'+copy(escapeHtml(body))+'</article>').join('') +
-    '<h3>이 브라우저의 랭킹</h3>' + (state.freeMode || state.gameOver ? '' : button('현재 점수 기록','save-score')) + records;
+export function careerView(state) {
+ return heading('목표 달성')+goalGroupsView(state)+copy('최초 달성 시 운영점수에 반영됩니다.')+'<h3>지역 개방</h3>'+goalRows(state);
 }
 
 export function maintenanceView(state) {
