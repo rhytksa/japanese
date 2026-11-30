@@ -1,6 +1,6 @@
-import { facilityKeys } from './amenities.mjs?v=37';
+import { facilityKeys } from './amenities.mjs?v=49';
 import { riverRegion, worldRegion } from './world.mjs?v=26';
-import { reportMajor, majorCooldown } from './response.mjs?v=37';
+import { reportMajor, majorCooldown } from './response.mjs?v=49';
 const offsets = { west:0, core:100, east:200 };
 const kinds = ['west','core','east'];
 const plotLayout = [[22,34],[72,35],[26,59],[71,64],[43,13],[45,86]];
