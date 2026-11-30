@@ -1,14 +1,14 @@
 import { durability, durabilityRisk, wearFactor } from './maintenance.mjs?v=49';
-import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=37';
-import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=37';
-import { activeFestival, planFestival } from './festival.mjs?v=19';
-import { recordFinancePressure, dailyStationRequest, expireStationRewards, recordMetricHistory } from './career.mjs?v=37';
-import { activeContract, normalizeContracts, expireContracts } from './contracts.mjs?v=37';
-import { startDay, recordOperatingHour, rollDay } from './daily.mjs?v=33';
-import { amenities, facilityKeys, facilitySatisfactionBonus } from './amenities.mjs?v=37';
-import { averageFare, currentFare, currentExpressFare, fareDemand, satisfactionDemand, migrateSatisfaction, adjustSatisfaction, initialSatisfaction, recordServiceQuality, severeCongestion } from './economy.mjs?v=37';
+import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=49';
+import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=49';
+import { activeFestival, planFestival } from './festival.mjs?v=49';
+import { recordFinancePressure, dailyStationRequest, expireStationRewards, recordMetricHistory } from './career.mjs?v=49';
+import { activeContract, normalizeContracts, expireContracts } from './contracts.mjs?v=49';
+import { startDay, recordOperatingHour, rollDay } from './daily.mjs?v=49';
+import { amenities, facilityKeys, facilitySatisfactionBonus } from './amenities.mjs?v=49';
+import { averageFare, currentFare, currentExpressFare, fareDemand, satisfactionDemand, migrateSatisfaction, adjustSatisfaction, initialSatisfaction, recordServiceQuality, severeCongestion } from './economy.mjs?v=49';
 import { districtTraffic } from './districts.mjs?v=34';
-import { makeCity, randomSeed, distanceBetween, cityDemand, cityPopulation, growCity, takeComplaint, extendCity, coastAt, nameCitySites, revealCitySites, expandOutskirts, fillOlderOutskirts } from './city.mjs?v=37';
+import { makeCity, randomSeed, distanceBetween, cityDemand, cityPopulation, growCity, takeComplaint, extendCity, coastAt, nameCitySites, revealCitySites, expandOutskirts, fillOlderOutskirts } from './city.mjs?v=49';
 
 const site = (name, zone, type, x, y, demand, cost, area = 'core') =>
   ({ name, zone, type, x, y, demand, cost, area });
@@ -99,8 +99,8 @@ export function awardTutorialProgress(state) {
 
 const startingAreas = ['core','north','south'];
 const emptyHour = () => ({ revenue:0, cost:0, riders:0, transfers:0, waiting:0, load:0, services:{}, segments:{}, boardings:{}, alightings:{}, arrivals:{}, unserved:{} });
-export function newGame(seed = randomSeed(), name = '해온시') {
-  const state = { version:3, fare:averageFare, satisfaction:initialSatisfaction, satisfactionRules:3, city:makeCity(places,seed), urban:{}, growth:{}, populationAreas:[...startingAreas], complaints:[], cash:startCash, hours:6, riders:0, transfers:0, waiting:0, revenue:0, cost:0,
+export function newGame(seed = randomSeed(), name = '해온시', terrain='random') {
+  const state = { version:3, fare:averageFare, satisfaction:initialSatisfaction, satisfactionRules:3, city:makeCity(places,seed,terrain), urban:{}, growth:{}, populationAreas:[...startingAreas], complaints:[], cash:startCash, hours:6, riders:0, transfers:0, waiting:0, revenue:0, cost:0,
     stations:{}, lines:[], fleet:[{ id:1,cars:2,purchasedAt:6 }], nextTrain:2, tutorialMilestone:0, responseCost:0, last:emptyHour(), ledger:[], unlocked:[...startingAreas],
     incidents:[], nextIncidentId:1, revealedSites:[], random:Math.floor(Math.random() * 2147483647) };
   state.city.name = name.replace(/[\p{Cc}\p{Cf}]/gu,'').trim() || '해온시';
