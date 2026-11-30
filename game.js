@@ -1289,6 +1289,11 @@ $('lots').addEventListener('click',event => {
   renderPanel();
 });
 $('close-panel').addEventListener('click',()=>{
+  if (draft) {
+    draft = null;
+    placement = false;
+    render();
+  }
   showPanel(false);
   $('map').focus({preventScroll:true});
 });
