@@ -17,11 +17,11 @@ import {
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
   serviceKey, serviceInfo, unlockAreas, dailyForecast, advanceHour, roundMoney, stationName, potential, routePath, scheduledService, nextServiceHour, skipOffHours, usedTrainOffer
 } from './model.mjs?v=37';
-import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=37';
+import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=43';
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=42';
+} from './views.mjs?v=43';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -1627,6 +1627,15 @@ const actions = {
   'return-station':() => { tab='build'; selectedLot=null; return true; },
   'buy-train':value => buyTrain(Number(value)),
   'save-line':finishDraft,
+  'start-draft-from-site':() => {
+    if (state.lines.length >= colors.length || !siteVisible(state,selected) || !state.unlocked.includes(state.city.sites[selected].area)) return false;
+    draft = { stops:[selected],mode:'surface',original:null };
+    tab = 'lines';
+    placement=false;
+    showPanel();
+    sheet.scrollTop = 0;
+    return true;
+  },
   'start-draft':() => {
     if (Object.keys(state.stations).length < 2 || state.lines.length >= colors.length) return false;
     draft = { stops:[],mode:'surface',original:null };
