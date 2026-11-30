@@ -273,7 +273,7 @@ export function setMap(nextState, stops, congestionLines) {
     }
   }
   crowding = congestionLines ? [...bySegment.values()].map(segment => {
-    const band = occupancyBand(segment.load);
+    const band = segment.load !== null && segment.load >= 1.5 ? 'extreme' : segment.load !== null && segment.load >= 1 ? 'overload' : occupancyBand(segment.load);
     return { ...segment, color:mapStyle.getPropertyValue('--load-' + band).trim(), dash:band === 'unknown' ? [3,5] : [] };
   }) : null;
   terrainState = state.city;
@@ -331,28 +331,37 @@ function showBuildings() {
     }
   }
 }
+function drawCrowdingSide({from,to,color,dash,load}) {
+  const a = point(Math.min(from,to)), b = point(Math.max(from,to));
+  const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+  if(length<9) return;
+  const ux=dx/length,uy=dy/length,offset=8,trim=Math.min(10,length*.22);
+  const p=[a[0]+ux*trim-uy*offset,a[1]+uy*trim+ux*offset];
+  const q=[b[0]-ux*trim-uy*offset,b[1]-uy*trim+ux*offset];
+  rails.save();
+  rails.lineCap='round';
+  rails.setLineDash(dash);
+  road(rails,[p,q]);
+  rails.strokeStyle='#fafff2';rails.lineWidth=5.5;rails.stroke();
+  rails.strokeStyle=color;rails.lineWidth=3.5;rails.stroke();
+  rails.restore();
+}
 function drawTracks() {
   rails.setTransform(ratio, 0, 0, ratio, 0, 0);
   rails.clearRect(0, 0, width, height);
   if (!state) return;
   showBuildings();
-  if (crowding) {
-    for (const seg of state.spareTracks ?? []) drawRoute([seg.from,seg.to],'#8b8075',[2,4],2);
-    for (const line of routes) drawRoute(routePath(line),'#adbbb1',[],2.5);
-    for (const { from,to,color,dash } of crowding) drawRoute([from,to],color,dash,7);
-    for (const line of routes.filter(line => congestionLineId === null || line.id === congestionLineId)) drawSidings(line);
-  } else {
-    for (const line of routes) {
-      const active = runningServices.some(service => service.line.id === line.id);
-      drawRoute(routePath(line),line.color,active ? [] : [7,5]);
-      for (const segment of line.track) {
-        if (segment.mode === 'underground') drawRoute([segment.from,segment.to],'#394659',[2,5],1.3);
-      }
-      if (runningServices.some(service => service.line.id === line.id && service.kind === 'express')) drawRoute(line.stops.slice(line.stops.indexOf(line.expressStops[0]),line.stops.indexOf(line.expressStops.at(-1))+1),'#fff',[2,9],.8);
-      drawSidings(line);
+  for (const seg of state.spareTracks ?? []) drawRoute([seg.from,seg.to],'#8b8075',[2,4],2);
+  for (const line of routes) {
+    const active = runningServices.some(service => service.line.id === line.id);
+    drawRoute(routePath(line),line.color,active ? [] : [7,5]);
+    for (const segment of line.track) {
+      if (segment.mode === 'underground') drawRoute([segment.from,segment.to],'#394659',[2,5],1.3);
     }
+    if (runningServices.some(service => service.line.id === line.id && service.kind === 'express')) drawRoute(line.stops.slice(line.stops.indexOf(line.expressStops[0]),line.stops.indexOf(line.expressStops.at(-1))+1),'#fff',[2,9],.8);
+    drawSidings(line);
   }
-  if (!crowding) for (const seg of state.spareTracks ?? []) drawRoute([seg.from,seg.to],'#8b8075',[2,4],2);
+  if (crowding) for (const seg of crowding) drawCrowdingSide(seg);
   if (drawing.length > 1) drawRoute(drawing,'#273e64',[3,7]);
 }
 
