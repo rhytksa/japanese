@@ -948,3 +948,5 @@ input[type="checkbox"] { accent-color: #14604f; width: 16px; height: 16px; margi
 .station-route-inline button {width:auto;min-width:0;min-height:27px;padding:3px 6px;font-size:.7rem;white-space:nowrap;line-height:1.2;}
 
 .crowding-cap-buttons{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.crowding-cap-buttons label{display:flex;align-items:center;gap:2px;font-size:.72rem}.repair-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.night-repair{display:flex;flex-wrap:wrap;gap:5px}.night-repair h3{flex-basis:100%}
+
+.night-plan-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;width:100%}.night-plan-list label{display:flex;align-items:center;gap:5px;font-size:.73rem}.night-plan-list label b{margin-left:auto;white-space:nowrap}.night-repair p{margin:3px 0;font-size:.75rem}.night-repair #apply-night-plan{width:100%}@media(max-width:450px){.night-plan-list{grid-template-columns:1fr}}
