@@ -21,7 +21,7 @@ import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraf
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=44';
+} from './views.mjs?v=45';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -500,10 +500,15 @@ function updateStats() {
     nightInspectionDialog.close();
   }
 }
+const stationContractSelections = new Map();
+function contractSelections(id) {
+  if (!stationContractSelections.has(id)) stationContractSelections.set(id,{});
+  return stationContractSelections.get(id);
+}
 function renderPanel() {
   syncMenu();
   const views = {
-    build:() => buildView(state,selected,waitingAt(selected)),
+    build:() => buildView(state,selected,waitingAt(selected),contractSelections(selected)),
     city:() => cityView(state,currentPlot(),daily()),
     lot:() => lotView(state,stationLots(state,selected)[selectedLot]),
     lines:() => lineView(state,currentLine,currentKind,draft,draft || !state.lines.length ? { lines:{} } : daily()),
@@ -688,16 +693,13 @@ function tick() {
     if (result.grew) $('station-potential').textContent = potential(state,selected) + '명/시간';
     if (result.grew || result.contractsExpired) {
       const contracts = $('station-contracts');
-      const choices = [...contracts.querySelectorAll('form')].map(form => ({
-        key:form.dataset.product, value:form.elements.offer.value, focused:form.contains(document.activeElement)
-      }));
-      contracts.innerHTML = stationContracts(state,selected);
-      for (const choice of choices) {
-        const select = contracts.querySelector('form[data-product="' + choice.key + '"] select');
-        if (!select) continue;
-        select.value = choice.value;
-        if (choice.focused) select.focus({preventScroll:true});
-      }
+      const focused = contracts.contains(document.activeElement) ? document.activeElement : null;
+      const focusAction = focused?.dataset.action;
+      const focusValue = focused?.dataset.value;
+      const focusProduct = focused?.closest('form')?.dataset.product;
+      contracts.innerHTML = stationContracts(state,selected,contractSelections(selected));
+      if (focusAction) [...contracts.querySelectorAll('[data-action]')].find(node=>node.dataset.action===focusAction && node.dataset.value===focusValue)?.focus({preventScroll:true});
+      else if (focusProduct) contracts.querySelector('form[data-product="'+focusProduct+'"] button')?.focus({preventScroll:true});
     }
     if (focused !== null) cards.querySelector('[data-value="' + focused + '"]')?.focus({ preventScroll:true });
   }
@@ -1721,21 +1723,16 @@ panel.addEventListener('click',event => {
     renderPanel();
     return;
   }
-  if (action === 'contract-duration') {
+  if (action === 'contract-company' || action === 'contract-duration') {
     const [product,company,days] = value.split(':');
-    const offer = contractOffer(state,selected,product,Number(company),Number(days),potential(state,selected));
-    if (!offer) return;
-    const stationId = selected;
-    confirmRoute('계약 체결',offer.company+' · '+days+'일 · 선지급 '+money(offer.value),'계약 체결',()=>{
-      if (selected !== stationId || state.gameOver) return;
-      const form = document.createElement('form');
-      form.dataset.product = product;
-      const input = document.createElement('input');
-      input.name = 'offer';
-      input.value = company+':'+days;
-      form.append(input);
-      if (signStationContract(form)) commit();
-    });
+    const choices = contractSelections(selected);
+    choices[product] = {company:Number(company),days:days ? Number(days) : choices[product]?.days};
+    const contracts = $('station-contracts');
+    if (contracts) {
+      contracts.innerHTML = stationContracts(state,selected,choices);
+      const replacement = [...contracts.querySelectorAll('[data-action]')].find(node=>node.dataset.action===action && node.dataset.value===value);
+      replacement?.focus({preventScroll:true});
+    }
     return;
   }
   if (action === 'extend-from-site') {
