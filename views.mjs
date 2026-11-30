@@ -581,6 +581,17 @@ export function careerView(state) {
  return heading('목표 달성')+goalGroupsView(state)+copy('최초 달성 시 운영점수에 반영됩니다.')+'<h3>지역 개방</h3>'+goalRows(state);
 }
 
+export function metricDetailView(state,key,population,metro,minute) {
+ if(key==='cash')return '<h3>최근 거래</h3><div class="ledger">'+((state.ledger??[]).length?state.ledger.map(e=>row(escapeHtml(e.label),bankable(e.amount))).join(''):copy('아직 거래가 없습니다.'))+'</div>';
+ if(key==='net')return '<h3>노선별 최근 1시간 손익</h3>'+(!state.lines.length?copy('운행 노선이 없습니다.'):state.lines.map(line=>{
+ const entries=Object.entries(state.last?.services??{}).filter(([k])=>k.startsWith(line.id+':'));
+ const net=entries.reduce((s,[,v])=>s+(v.revenue??0)-(v.cost??0),0);
+ return row('<i class="line-dot" style="--route:'+line.color+'"></i> '+escapeHtml(line.name),entries.length?bankable(net):'운행 기록 없음');
+ }).join(''));
+ if(key==='score'){const score=scoreCard(state);return '<h3>목표 달성</h3>'+row('목표 보상',fmt(score.goalPoints)+'점')+row('전날 분담률 보너스',fmt(score.sharePoints)+'점')+goalGroupsView(state);}
+ if(key==='share'){const m=modeShare(state,population,metro,minute),total=m.metro+m.bus+m.ferry;return '<h3>오늘 교통수단별 수송 분담률</h3>'+row('도시 인구',fmt(population)+'명')+[['지하철',m.metro],['버스 (추정)',m.bus],['페리 (추정)',m.ferry]].map(([label,n])=>row(label,'<strong>'+fmt(n)+'명 · '+percent(total?n/total:0)+'</strong>')).join('')+copy('수송 인원은 오늘 누적 이용 건수이며 고유 인구수가 아닙니다. 버스·페리는 게임 내 추정치입니다.');}
+ return '';
+}
 export function crowdingPolicyView(state,scope='facility') {
  const name=scope==='metric'?'metric-max-crowding':'max-crowding';
  const cap=state.maxCrowding??(state.allowOvercapacity?200:100);
