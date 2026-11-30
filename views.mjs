@@ -6,11 +6,11 @@ import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, a
 import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate } from './amenities.mjs?v=37';
 import { averageFare, minFare, maxFare, maxExpressFare, fareStep, currentFare, currentExpressFare, fareDemand, fareExpectations, satisfactionDemand } from './economy.mjs?v=37';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, cityPopulation } from './city.mjs?v=37';
+import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=37';
 import {
   areas, vehicles, kinds, intervals, colors,
   stationName, potential, serviceInfo, serviceKey, trainAssignments, lineSegments, peakOccupancy, occupancyBand,
-  expressReady, passingSections, sidingCost, routePath, usedTrainOffer, prepareRouteDraft
+  expressReady, passingSections, sidingCost, routePath, usedTrainOffer, prepareRouteDraft, dailyForecast
 } from './model.mjs?v=37';
 
 export const fmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits:1 }).format;
@@ -398,23 +398,33 @@ export function fleetView(state) {
     fleetInventory(state) + '</div>';
 }
 
-export function cityView(state,plot) {
+export function cityView(state,plot,baseline) {
   const area = areas[plot.area];
   const current = state.urban[plot.id];
   const choices = current ? [current.kind] : Object.keys(development);
+  const nearby = Object.keys(state.stations).map(Number).filter(id=>distanceBetween(state.city.sites[id],plot)<=4.8);
+  const connected = nearby.filter(id=>state.lines.some(line=>line.stops.includes(id)));
+  const before = baseline ?? dailyForecast(state);
   const options = choices.map(kind => {
     const offer = developmentOffer(state,plot,kind);
     if (!offer) return hint('최대 개발 단계입니다.');
     const item = development[kind];
-    return '<button class="option" type="button" data-action="develop-city" data-value="' + kind + '"><span>' +
+    const trial = {...state,urban:{...state.urban,[plot.id]:{kind,level:offer.level,target:offer.target,jobs:offer.jobs,residents:offer.target}}};
+    const after = connected.length ? dailyForecast(trial) : before;
+    return '<button class="option city-development-option" type="button" data-action="develop-city" data-value="' + kind + '"><span>' +
       item.name + (current ? ' 확장' : ' 개발') + '<small>' + offer.level + '단계 · 정원 ' + fmt(offer.target) +
-      '명 · 일자리 ' + fmt(offer.jobs) + '개</small></span><b>' + money(offer.cost) + '</b></button>';
+      '명 · 일자리 ' + fmt(offer.jobs) + '개</small><small>예상 일일 승객 '+fmt(before.riders)+' → '+fmt(after.riders)+'명 ('+signed(after.riders-before.riders)+'명)</small>'+
+      '<small>예상 일일 운임 수입 '+money(before.revenue)+' → '+money(after.revenue)+' ('+money(after.revenue-before.revenue,true)+')</small></span><b>' + money(offer.cost) + '</b></button>';
   }).join('');
-  return heading(plot.name,area.name + ' 도시 개발') + facts('구역 인구',fmt(cityPopulation(state,plot.area)) + '명','부지 상태',
+  return heading(plot.name,area.name + ' 도시 개발') +
+    copy('주거단지·상업거리·업무지구에 투자하면 인구와 일자리가 늘어 가까운 역의 이용 수요가 증가합니다. 필수 건설은 아닙니다.') +
+    facts('구역 인구',fmt(cityPopulation(state,plot.area)) + '명','부지 상태',
     current ? development[current.kind].label + ' ' + current.level + '단계' : '미개발') +
     (current ? facts('입주 인구',fmt(current.residents) + ' / ' + fmt(current.target) + '명','일자리',fmt(current.jobs) + '개') : '') +
+    '<h3>개발 영향권 · 4.8km</h3>'+copy(nearby.length ? '지도에서 금색으로 강조된 역 '+nearby.length+'개 · '+nearby.map(id=>escapeHtml(stationName(state,id,false))).join(', ') : '영향권 안에 건설된 역이 없습니다.') +
+    (connected.length ? '' : hint('영향권에 노선 연결 역이 없으므로 현재 예상 수입 증가는 없습니다.')) +
     '<h3>개발할 시설</h3><div class="options">' + options + '</div>' +
-    copy('지도에서 다른 개발 부지를 고를 수 있습니다. 입주 인구는 매일 00:00에 갱신되고, 가까운 역의 이용 수요도 함께 변합니다.');
+    copy('예상치는 개발 후 정원까지 입주한 상태에서 현재 노선·운임·차량으로 정상 운행할 때의 전체 네트워크 하루 실적입니다. 실제 입주는 매일 자정에 점진적으로 진행되며, 수송 여력에 따라 증가폭이 제한될 수 있습니다.');
 }
 
 function goalRows(state) {
