@@ -1,18 +1,18 @@
-import { durability, repairQuotes } from './maintenance.mjs?v=49';
-import { maintenance, upkeep, inspectionRiskFactor, nightInspectionFactor, nightInspectionOffers } from './maintenance.mjs?v=49';
-import { trackWork } from './track-work.mjs?v=49';
-import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=49';
-import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=49';
-import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=49';
-import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate, stationLots } from './amenities.mjs?v=49';
-import { averageFare, minFare, maxFare, maxExpressFare, fareStep, currentFare, currentExpressFare, fareDemand, fareExpectations, satisfactionDemand } from './economy.mjs?v=49';
+import { durability, repairQuotes } from './maintenance.mjs?v=54';
+import { maintenance, upkeep, inspectionRiskFactor, nightInspectionFactor, nightInspectionOffers } from './maintenance.mjs?v=54';
+import { trackWork } from './track-work.mjs?v=54';
+import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=54';
+import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=54';
+import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=54';
+import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate, stationLots } from './amenities.mjs?v=54';
+import { averageFare, minFare, maxFare, maxExpressFare, fareStep, currentFare, currentExpressFare, fareDemand, fareExpectations, satisfactionDemand } from './economy.mjs?v=54';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=49';
+import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=54';
 import {
   areas, vehicles, kinds, intervals, colors,
   stationName, potential, serviceInfo, serviceKey, trainAssignments, lineSegments, peakOccupancy, occupancyBand,
   expressReady, passingSections, sidingCost, routePath, usedTrainOffer, prepareRouteDraft, dailyForecast
-} from './model.mjs?v=49';
+} from './model.mjs?v=54';
 
 export const fmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits:1 }).format;
 export function moneyParts(value, withSign = false) {
