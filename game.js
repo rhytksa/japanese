@@ -1564,7 +1564,7 @@ rankingForm.addEventListener('submit',async event=>{
   city: run.finalScore.city,
    terrain: run.city.terrain ?? '기존 지도',
    mapSeed: run.city.seed ?? null,
-   gameVersion:51,
+   gameVersion:52,
    fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
@@ -2158,9 +2158,8 @@ mapSurface.addEventListener('pointerdown',event=>{
   if (event.target.closest(mapControls)) return;
   if (compactLayout.matches) mapToolsToggle.setAttribute('aria-expanded','false');
   if (pointers.size === 0) { moved=false; ignoreTap=false; }
-  if (event.pointerType === 'mouse' && (event.button !== 0)) return;
+  if (event.pointerType === 'mouse' && (event.button !== 0 || event.target.closest('[data-site],[data-lot],[data-plot]'))) return;
   pointers.set(event.pointerId,{x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY});
-  if(event.pointerType==='mouse'&&!event.target.closest('[data-site],[data-lot],[data-plot]'))mapSurface.setPointerCapture(event.pointerId);
   if (pointers.size >= 2) {
     moved=true;
     ignoreTap=true;
