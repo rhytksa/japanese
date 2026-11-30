@@ -1,28 +1,28 @@
-import { repairQuotes } from './maintenance.mjs?v=49';
-import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=49';
-import { metricLabels, drawMetric } from './metrics.mjs?v=49';
-import { adjustSatisfaction } from './economy.mjs?v=49';
-import { activeFestival } from './festival.mjs?v=49';
-import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=49';
-import { expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=49';
-import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=49';
-import { incidentResponse, responsePrices, applyResponse, affectedTargets } from './response.mjs?v=49';
-import { dayReport } from './daily.mjs?v=49';
+import { repairQuotes } from './maintenance.mjs?v=54';
+import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=54';
+import { metricLabels, drawMetric } from './metrics.mjs?v=54';
+import { adjustSatisfaction } from './economy.mjs?v=54';
+import { activeFestival } from './festival.mjs?v=54';
+import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=54';
+import { recordGoals, expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=54';
+import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=54';
+import { incidentResponse, responsePrices, applyResponse, affectedTargets } from './response.mjs?v=54';
+import { dayReport } from './daily.mjs?v=54';
 import { gameAudio } from './audio.mjs?v=23';
-import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=49';
-import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=49';
+import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=54';
+import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=54';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=49';
+import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=54';
 import {
   areas, vehicles, kinds, intervals, colors, hourLength, minuteLength, gameMinutesPerSecond,
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
   serviceKey, serviceInfo, unlockAreas, dailyForecast, advanceHour, roundMoney, stationName, potential, routePath, scheduledService, nextServiceHour, skipOffHours, usedTrainOffer
-} from './model.mjs?v=51';
-import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=49';
+} from './model.mjs?v=54';
+import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=54';
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
-  incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=53';
+  satisfactionHistoryView, incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
+} from './views.mjs?v=54';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -673,9 +673,8 @@ function tick() {
   else if (tab === 'fleet') {
     const inventory = $('fleet-inventory');
     $('fleet-cash').textContent = fleetCash(state);
-    for (const node of panel.querySelectorAll('[data-car-balance]')) {
-      node.textContent = purchaseBalance(state,vehicles[node.dataset.carBalance]);
-      node.closest('button').disabled = state.cash < vehicles[node.dataset.carBalance].cost;
+    for (const node of panel.querySelectorAll('[data-action="buy-train"]')) {
+      node.disabled = state.cash < vehicles[node.dataset.value].cost || state.gameOver;
     }
     const focused = inventory.contains(document.activeElement) ? document.activeElement.dataset.value : null;
     const content = fleetInventory(state);
@@ -685,7 +684,7 @@ function tick() {
     }
     if ($('sale-dialog').open) refreshSale();
   }
-  else if (tab === 'career') renderPanel();
+  else if (tab === 'career') {const opened=[...panel.querySelectorAll('.goal-group')].map(d=>d.open);renderPanel();panel.querySelectorAll('.goal-group').forEach((d,i)=>d.open=opened[i]??false);}
   else if (result.grew && (tab === 'city' || tab === 'build' && !state.stations[selected])) renderPanel();
   else if (tab === 'build' && $('station-lines')) {
     const cards = $('station-lines');
@@ -1184,6 +1183,7 @@ function buildSiding(id) {
 }
 function commit() {
   awardTutorialProgress(state);
+  recordGoals(state);
   if (state.gameOver) finishGame();
   forecast = null;
   announceUnlocks(unlockAreas(state));
@@ -1490,6 +1490,7 @@ function renderMetrics() {
   const canvas=$('metric-chart');
   canvas.setAttribute('aria-label',label+' 그래프 · 시작 '+fmt(points[0][activeMetric])+unit+' · 현재 '+fmt(current[activeMetric])+unit);
   drawMetric(canvas,points,activeMetric);
+  const history=$('metric-satisfaction-history');history.hidden=activeMetric!=='satisfaction';if(!history.hidden)history.innerHTML=satisfactionHistoryView(state);
 }
 function openMetrics(key) {
   activeMetric = key;
@@ -1564,7 +1565,7 @@ rankingForm.addEventListener('submit',async event=>{
   city: run.finalScore.city,
    terrain: run.city.terrain ?? '기존 지도',
    mapSeed: run.city.seed ?? null,
-   gameVersion:53,
+   gameVersion:54,
    fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
