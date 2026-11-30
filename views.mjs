@@ -1,13 +1,13 @@
 import { durability, repairQuotes } from './maintenance.mjs?v=49';
 import { maintenance, upkeep, inspectionRiskFactor, nightInspectionFactor, nightInspectionOffers } from './maintenance.mjs?v=49';
-import { trackWork } from './track-work.mjs?v=37';
-import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=37';
-import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=37';
-import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=37';
-import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate, stationLots } from './amenities.mjs?v=37';
+import { trackWork } from './track-work.mjs?v=49';
+import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=49';
+import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=49';
+import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=49';
+import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate, stationLots } from './amenities.mjs?v=49';
 import { averageFare, minFare, maxFare, maxExpressFare, fareStep, currentFare, currentExpressFare, fareDemand, fareExpectations, satisfactionDemand } from './economy.mjs?v=49';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=37';
+import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=49';
 import {
   areas, vehicles, kinds, intervals, colors,
   stationName, potential, serviceInfo, serviceKey, trainAssignments, lineSegments, peakOccupancy, occupancyBand,
@@ -557,7 +557,7 @@ export function onlineRankingsView(state,ranking,standalone=false) {
     button('이전','rank-page','-1','secondary',ranking.page<2 || ranking.phase==='loading')+
     '<span>'+fmt(ranking.page)+'쪽</span>'+
     button('다음','rank-page','1','secondary',!ranking.hasMore || ranking.phase==='loading')+'</div>' : '';
-  return (standalone ? '' : '<h3>온라인 도시 랭킹</h3>') + toggles +
+  return (standalone ? '' : '<h3>온라인 도시 랭킹</h3>') + toggles + '<div class="button-row rank-terrain">'+['all','하천','해안','군도','산악','평야','호수','기존 지도'].map(t=>'<button type="button" class="secondary" data-action="rank-terrain" data-value="'+t+'" aria-pressed="'+(t===(ranking.terrain??'all'))+'">'+(t==='all'?'전체 지형':t)+'</button>').join('')+'</div>'+
     (title ? '<p class="rank-period-title">'+escapeHtml(title)+'</p>' : '') +
     (ranking.history ? '' : copy('한국 시간 기준 · 상위 30개 기록')) + own +
     '<div class="button-row">'+historyToggle+(state.gameOver && !standalone ?
