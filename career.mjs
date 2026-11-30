@@ -1,7 +1,7 @@
-import { adjustSatisfaction } from './economy.mjs?v=54';
-import { cityPopulation, siteVisible } from './city.mjs?v=54';
+import { adjustSatisfaction } from './economy.mjs?v=55';
+import { cityPopulation, siteVisible } from './city.mjs?v=55';
 
-export const expansionFees = { west:950, east:1700 };
+export const expansionFees = {};
 
 export function goals(state) {
  const stations=Object.keys(state.stations).length, lines=state.lines.length;
