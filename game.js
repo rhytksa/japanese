@@ -22,7 +22,7 @@ import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraf
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=51';
+} from './views.mjs?v=53';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -1564,7 +1564,7 @@ rankingForm.addEventListener('submit',async event=>{
   city: run.finalScore.city,
    terrain: run.city.terrain ?? '기존 지도',
    mapSeed: run.city.seed ?? null,
-   gameVersion:52,
+   gameVersion:53,
    fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
