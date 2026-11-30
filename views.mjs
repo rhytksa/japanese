@@ -119,7 +119,7 @@ export function buildView(state,id,waiting=0) {
   if (!station) {
     return title + facts('기본 수요', place.demand + '명/시간', '역 건설비', money(place.cost)) +
       button('역 건설','build-station','','primary full') +
-      extension +
+      extension + button('새 노선 만들기','start-draft-from-site','','secondary full',state.lines.length >= colors.length) +
       hint('주거지에서 상권, 업무지구, 대학가 등 목적지로 갈 수 있어야 수요가 생깁니다.');
   }
   const proposed = Object.keys(state.stations).length >= 2 && !state.lines.length
@@ -176,7 +176,7 @@ export function crowdingView(state,line) {
     ' · ' + escapeHtml(line.name) + ' 최고 ' + percent(peak) + ' · 지도는 두 방향 중 높은 값') + '</p>' +
     '<table><thead><tr><th scope="col">역 사이 구간</th><th scope="col">순방향 →</th><th scope="col">← 역방향</th></tr></thead>' +
     '<tbody>' + segments.map(segment =>
-      '<tr><th scope="row"><i class="load-' + occupancyBand(segment.load) + '"></i>' +
+      '<tr><th scope="row"><i class="load-' + (segment.load !== null && segment.load >= 1.5 ? 'extreme' : segment.load !== null && segment.load >= 1 ? 'overload' : occupancyBand(segment.load)) + '"></i>' +
       escapeHtml(stationName(state,segment.from,false)) + ' – ' + escapeHtml(stationName(state,segment.to,false)) + '</th><td>' + value(segment.outbound) +
       '</td><td>' + value(segment.inbound) + '</td></tr>'
     ).join('') + '</tbody></table>';
@@ -578,23 +578,20 @@ export function careerView(state,rankings,population) {
 
 export function maintenanceView(state) {
   const daily = upkeep(state);
-  const group = (title,keys) => '<section style="border-top:1px solid rgba(128,128,128,.25);padding-top:12px;margin-top:14px">' +
-    '<h3>'+title+'</h3><fieldset class="maintenance-form"><legend class="visually-hidden">'+title+'</legend><div class="choice-list">' +
+  const group = (title,keys) => '<section class="compact-maint-group"><h3>'+title+'</h3><fieldset class="maintenance-form"><legend class="visually-hidden">'+title+'</legend><div class="choice-list">' +
     keys.map(key => {
       const item = maintenance[key];
-      return '<label><input type="checkbox" name="maintenance" value="'+key+'"'+checked(state.maintenance?.[key])+(state.gameOver ? ' disabled' : '')+'>' +
-        '<span>'+item.label+' <small>'+money(item.cost)+' / 역·일 · 전체 '+money(item.cost*daily.stations)+' / 일'+
-        (item.quality ? ' · 만족도 +'+fmt(item.quality)+'점' : '')+'</small></span></label>';
+      return '<label title="역당 하루 '+money(item.cost)+'"><input type="checkbox" name="maintenance" value="'+key+'"'+checked(state.maintenance?.[key])+(state.gameOver ? ' disabled' : '')+'><span>'+item.label+'<small>'+money(item.cost*daily.stations)+'/일'+
+        (item.quality ? ' · +'+fmt(item.quality)+'점' : '')+'</small></span></label>';
     }).join('') + '</div></fieldset></section>';
-  return heading('시설 관리', '자정에 관리비 정산') +
-    facts('관리 대상',fmt(daily.stations)+'개 역','현재 일일 관리비',money(daily.cost)) +
-    row('시설 관리 만족도 효과','<strong>'+signed(daily.quality)+'점/일</strong>') +
-    copy('관리비는 건설된 역 수에 비례합니다. 체크하면 바로 적용됩니다.') +
-    group('편의시설 관리',['elevators','escalators','accessible','shops','conveniences']) +
-    group('청소 관리',['stationCleaning','trainCleaning']) +
-    group('정비 관리',['inspections','trainInspections']) +
-    copy('역사·선로 점검과 차량 점검은 해당 장애 확률을 각각 '+Math.round((1-inspectionRiskFactor)*100)+'% 낮춥니다.') +
-    '<section style="border-top:1px solid rgba(128,128,128,.25);padding-top:12px;margin-top:14px"><h3>수송 정책 관리</h3><div class="choice-list"><label><input type="checkbox" name="overcapacity"'+checked(Boolean(state.allowOvercapacity))+(state.gameOver ? ' disabled' : '')+'><span>정원 초과 탑승 허용 <small>최대 혼잡도 200% · 대기 승객 감소 · 과밀 민원 위험 증가</small></span></label></div></section>';
+  return '<div class="compact-maint">'+heading('시설 관리','')+
+    '<div class="compact-maint-summary"><span>관리 '+fmt(daily.stations)+'역</span><strong>'+money(daily.cost)+'/일</strong><span>만족도 '+signed(daily.quality)+'점/일</span></div>'+
+    group('편의시설 관리',['elevators','escalators','accessible','shops','conveniences'])+
+    group('청소 관리',['stationCleaning','trainCleaning'])+
+    group('정비 관리',['inspections','trainInspections'])+
+    '<p class="compact-maint-note">점검 시 해당 장애 위험 −'+Math.round((1-inspectionRiskFactor)*100)+'%</p>'+
+    '<section class="compact-maint-group"><h3>수송 정책 관리</h3><div class="choice-list compact-policy"><label><input type="checkbox" name="overcapacity"'+checked(Boolean(state.allowOvercapacity))+(state.gameOver ? ' disabled' : '')+'><span>정원 초과 탑승 허용<small>최대 200% · 대기 감소 · 과밀 민원 증가</small></span></label></div></section>'+
+    '<p class="compact-maint-note">설정 즉시 적용 · 관리비 자정 정산 · 비용은 역 수에 비례</p></div>';
 }
 
 export function financeView(state,forecast) {
