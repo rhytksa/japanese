@@ -5,7 +5,7 @@ import { districtOf, drawDistrict } from './districts.mjs?v=34';
 import { affectedTargets } from './response.mjs?v=49';
 import { passengerMotion } from './platforms.mjs?v=49';
 import { railwayMotion, trackPoint } from './motion.mjs?v=49';
-import { riverAt, coastAt, offshoreIslands, siteVisible } from './city.mjs?v=49';
+import { riverAt, coastAt, offshoreIslands, crossRiverAt, siteVisible } from './city.mjs?v=49';
 import { areas, kinds, serviceInfo, lineSegments, occupancyBand, routePath, hourLength, simulateHour } from './model.mjs?v=49';
 
 const map = document.getElementById('map');
@@ -91,6 +91,7 @@ function drawTerrain() {
   }
   for (const district of ['west','core','east']) {
     const water=state.city.map[district].water;
+    if(!water.width)continue;
     road(ctx,sample(top,bottom,Math.max(4,spacing/2)).map(y=>p(riverAt(state.city,district,y),y)));
     ctx.lineWidth=(water.width+1)*scale;
     ctx.strokeStyle='#f4f8ee';ctx.stroke();
@@ -99,6 +100,7 @@ function drawTerrain() {
     ctx.lineWidth=Math.max(.6,scale*.2);
     ctx.strokeStyle='#c4e4e9';ctx.stroke();
   }
+  if(state.city.crossRiver){const r=state.city.crossRiver;road(ctx,sample(left,right,Math.max(2,spacing/3)).map(x=>p(x,crossRiverAt(state.city,x))));ctx.lineWidth=r.width*scale;ctx.strokeStyle='#a2cfd8';ctx.stroke();}
   if (state.city.coast) {
     const shore = sample(left,right,Math.max(2,spacing/3)).map(x=>p(x,Math.min(visible.bottom+15,coastAt(state.city,x))));
     road(ctx,[...shore,p(right,visible.bottom+16),p(left,visible.bottom+16)]);
