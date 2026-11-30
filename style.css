@@ -932,3 +932,11 @@ input[type="checkbox"] { accent-color: #14604f; width: 16px; height: 16px; margi
 .contract-offer-group {margin:5px 0 8px;}
 .contract-duration {font-size:.78rem;min-height:55px;}
 .contract-duration b {color:var(--green);font-size:.72rem;}
+
+/* Inline station contract selection */
+.contract-sponsors {display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;}
+.contract-sponsor {border-radius:999px;padding:4px 9px;font-size:.75rem;min-height:28px;}
+.contract-sponsor[aria-pressed="true"] {background:#195e50;color:#fff;border-color:#195e50;}
+.contract-duration[aria-pressed="true"] {border-color:#195e50;box-shadow:inset 0 0 0 1px #195e50;background:#edf5ed;}
+.contract-inline-confirm {margin-top:6px;display:block;}
+.contract-inline-confirm button {width:100%;}
