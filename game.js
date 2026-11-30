@@ -17,12 +17,12 @@ import {
   areas, vehicles, kinds, intervals, colors, hourLength, minuteLength, gameMinutesPerSecond,
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
   serviceKey, serviceInfo, unlockAreas, dailyForecast, advanceHour, roundMoney, stationName, potential, routePath, scheduledService, nextServiceHour, skipOffHours, usedTrainOffer
-} from './model.mjs?v=55';
+} from './model.mjs?v=56';
 import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=55';
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
-  satisfactionHistoryView, incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=55';
+  crowdingPolicyView, satisfactionHistoryView, incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
+} from './views.mjs?v=56';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -1471,6 +1471,7 @@ function renderMetrics() {
   canvas.setAttribute('aria-label',label+' 그래프 · 시작 '+fmt(points[0][activeMetric])+unit+' · 현재 '+fmt(current[activeMetric])+unit);
   drawMetric(canvas,points,activeMetric);
   const history=$('metric-satisfaction-history');history.hidden=activeMetric!=='satisfaction';if(!history.hidden)history.innerHTML=satisfactionHistoryView(state);
+  const policy=$('metric-crowding-policy');policy.hidden=activeMetric!=='load';if(!policy.hidden){const markup=crowdingPolicyView(state,'metric');if(policy.innerHTML!==markup)policy.innerHTML=markup;}
 }
 function openMetrics(key) {
   activeMetric = key;
@@ -1545,7 +1546,7 @@ rankingForm.addEventListener('submit',async event=>{
   city: run.finalScore.city,
    terrain: run.city.terrain ?? '기존 지도',
    mapSeed: run.city.seed ?? null,
-   gameVersion:55,
+   gameVersion:56,
    fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
@@ -1838,11 +1839,20 @@ panel.addEventListener('input',event=>{
   form.querySelector('#service-error').hidden = true;
   servicePreview(lineSelected(),form);
 });
+function setCrowdingCap(value) {
+ const cap=Number(value);
+ if(state.gameOver||![100,125,150,175,200].includes(cap))return false;
+ state.maxCrowding=cap;state.allowOvercapacity=cap>100;commit();
+ if(metricDialog.open)renderMetrics();
+ return true;
+}
+$('metric-crowding-policy').addEventListener('change',event=>{
+ if(event.target.name==='metric-max-crowding'&&event.target.checked)setCrowdingCap(event.target.value);
+});
 panel.addEventListener('change',event=>{
   const input = event.target;
   if (input.name === 'max-crowding' && !state.gameOver) {
-    const cap=Number(input.value);if (![100,125,150,175,200].includes(cap)) return;
-    state.maxCrowding=cap;state.allowOvercapacity=cap>100;commit();return;
+    setCrowdingCap(input.value);return;
   }
   if (input.name === 'overcapacity' && !state.gameOver) {
     state.allowOvercapacity = input.checked;
