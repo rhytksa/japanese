@@ -1,4 +1,4 @@
-import { amenities, facilityKeys } from './amenities.mjs?v=37';
+import { amenities, facilityKeys } from './amenities.mjs?v=49';
 export const sponsors = [
   { name:'해온메디컬', factor:1 },
   { name:'한빛금융', factor:1.15 },
