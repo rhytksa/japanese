@@ -1,14 +1,14 @@
-import { durability, durabilityRisk, wearFactor } from './maintenance.mjs?v=55';
-import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=55';
-import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=55';
-import { activeFestival, planFestival } from './festival.mjs?v=55';
-import { recordFinancePressure, dailyStationRequest, expireStationRewards, recordMetricHistory } from './career.mjs?v=55';
-import { activeContract, normalizeContracts, expireContracts } from './contracts.mjs?v=55';
-import { startDay, recordOperatingHour, rollDay } from './daily.mjs?v=55';
-import { amenities, facilityKeys, facilitySatisfactionBonus } from './amenities.mjs?v=55';
-import { averageFare, currentFare, currentExpressFare, fareDemand, satisfactionDemand, migrateSatisfaction, adjustSatisfaction, initialSatisfaction, recordServiceQuality, severeCongestion } from './economy.mjs?v=55';
+import { durability, durabilityRisk, wearFactor } from './maintenance.mjs?v=58';
+import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=58';
+import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=58';
+import { activeFestival, planFestival } from './festival.mjs?v=58';
+import { recordFinancePressure, dailyStationRequest, expireStationRewards, recordMetricHistory } from './career.mjs?v=58';
+import { activeContract, normalizeContracts, expireContracts } from './contracts.mjs?v=58';
+import { startDay, recordOperatingHour, rollDay } from './daily.mjs?v=58';
+import { amenities, facilityKeys, facilitySatisfactionBonus } from './amenities.mjs?v=58';
+import { averageFare, currentFare, currentExpressFare, fareDemand, satisfactionDemand, migrateSatisfaction, adjustSatisfaction, initialSatisfaction, recordServiceQuality, severeCongestion } from './economy.mjs?v=58';
 import { districtTraffic } from './districts.mjs?v=34';
-import { makeCity, randomSeed, distanceBetween, cityDemand, cityPopulation, growCity, takeComplaint, extendCity, coastAt, nameCitySites, revealCitySites, expandOutskirts, fillOlderOutskirts } from './city.mjs?v=55';
+import { makeCity, randomSeed, distanceBetween, cityDemand, cityPopulation, growCity, takeComplaint, extendCity, coastAt, nameCitySites, revealCitySites, expandOutskirts, fillOlderOutskirts } from './city.mjs?v=58';
 
 const site = (name, zone, type, x, y, demand, cost, area = 'core') =>
   ({ name, zone, type, x, y, demand, cost, area });
@@ -53,9 +53,9 @@ export const places = [
 export const areas = {
  core:{name:'도심'},
  south:{name:'남부',unlockDay:5,stations:4,riders:5000,desc:'역 4개 · 누적 승객 5,000명'},
- west:{name:'서부',unlockDay:15,stations:7,riders:30000,desc:'역 7개 · 누적 승객 30,000명'},
- east:{name:'동부',unlockDay:25,stations:10,transfers:1000,desc:'역 10개 · 누적 환승 1,000명'},
- north:{name:'북부',unlockDay:35,stations:15,riders:100000,desc:'역 15개 · 누적 승객 100,000명'}
+ west:{name:'서부',unlockDay:10,stations:6,riders:15000,desc:'역 6개 · 누적 승객 15,000명'},
+ east:{name:'동부',unlockDay:20,stations:10,transfers:500,desc:'역 10개 · 누적 환승 500명'},
+ north:{name:'북부',unlockDay:15,stations:8,riders:30000,desc:'역 8개 · 누적 승객 30,000명'}
 };
 
 export const vehicles = {
@@ -68,7 +68,7 @@ export const kinds = { local:'완행', express:'급행' };
 export const intervals = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15];
 export const colors = ['#176ab1','#bf4532','#19725f','#8150a4','#8b5b0d','#b03a72','#216c8c','#508034','#a05429','#554db4'];
 export const startCash = 4200;
-export const gameMinutesPerSecond = 2;
+export const gameMinutesPerSecond = 4;
 export const capacityMultiplier = state => [100,125,150,175,200].includes(state.maxCrowding) ? state.maxCrowding/100 : state.allowOvercapacity ? 2 : 1;
 export const minuteLength = 1000 / gameMinutesPerSecond;
 export const hourLength = 60 * minuteLength;
