@@ -3,7 +3,7 @@ import { trackWork } from './track-work.mjs?v=37';
 import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=37';
 import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=37';
 import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=37';
-import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate } from './amenities.mjs?v=37';
+import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate, stationLots } from './amenities.mjs?v=37';
 import { averageFare, minFare, maxFare, maxExpressFare, fareStep, currentFare, currentExpressFare, fareDemand, fareExpectations, satisfactionDemand } from './economy.mjs?v=37';
 import { districtOf } from './districts.mjs?v=34';
 import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=37';
@@ -73,7 +73,7 @@ export function lotView(state,lot) {
     });
     return '<section class="facility-section"><h3>'+section.label+'</h3><div class="facility-grid">'+tiles.join('')+'</div></section>';
   });
-  return heading('시설 부지',group) + sections.join('');
+  return heading('주변 시설 건설',group) + copy('선택한 시설은 이 역의 빈 부지에 자동 배치됩니다.') + button('연결 역 보기','return-station','','secondary full') + sections.join('');
 }
 
 export function stationContracts(state,id) {
@@ -93,19 +93,29 @@ export function stationContracts(state,id) {
       body = hint('이 역을 지하철 노선에 연결하면 역사 광고를 계약할 수 있습니다.');
     } else {
       const demand = potential(state,id);
-      const options = companies.map((sponsor,index) =>
-        '<optgroup label="' + escapeHtml(sponsor.name) + '">' + contractDays.map(days => {
-          const offer = contractOffer(state,id,key,index,days,demand);
-          return '<option value="' + index + ':' + days + '">' + escapeHtml(sponsor.name) + ' · ' + days +
-            '일 · +' + money(offer.value) + (key==='ads' ? ' · 하루 '+money(offer.value/days) : '') + '</option>';
-        }).join('') + '</optgroup>').join('');
-      body = copy('계약금을 한 번에 받습니다. '+(key==='ads' ? '짧은 계약일수록 하루 수익이 높습니다.' : '만료 후 다시 계약할 수 있습니다.')) +
-        '<form class="contract-form" data-form="station-contract" data-product="' + key + '">' +
-        '<label>' + (key === 'naming' ? '시설명' : '광고주') + '·기간·계약금<select name="offer">' + options + '</select></label>' +
-        '<button type="submit" class="secondary">계약 체결</button></form>';
+      body = copy('계약금을 한 번에 받습니다. 기간을 선택하여 계약을 체결하세요.') +
+        companies.map((sponsor,index) => '<div class="contract-offer-group"><strong class="contract-brand">'+escapeHtml(sponsor.name)+'</strong><div class="contract-duration-grid">'+
+          contractDays.map(days => {
+            const offer = contractOffer(state,id,key,index,days,demand);
+            return offer ? '<button type="button" class="secondary contract-duration" data-action="contract-duration" data-value="'+key+':'+index+':'+days+'"'+disabled(state.gameOver)+'><strong>'+days+'일</strong><b>+'+money(offer.value)+'</b><small>'+money(offer.value/days)+'/일</small></button>' : '';
+          }).join('')+'</div></div>').join('');
+
     }
     return '<section class="contract-card"><h3>' + product.title + '</h3>' + copy(product.description) + body + '</section>';
   }).join('');
+}
+
+function stationFacilityGrid(state,id) {
+  const lots = stationLots(state,id);
+  const used = lots.filter(lot=>lot.key).length;
+  const demand = lots.reduce((sum,lot)=>sum+(amenities[lot.key]?.demand ?? 0),0);
+  const bonus = Number((facilitySatisfactionRate(state.stations[id])*100).toFixed(3));
+  return '<section class="station-facilities"><h3>주변 시설 <small>'+used+' / '+lots.length+'개</small></h3><div class="station-facility-grid">'+lots.map(lot=>{
+    const item = amenities[lot.key];
+    return '<button type="button" class="secondary station-facility-slot'+(item?' occupied':' empty')+'" data-action="'+(item?'view-station-facility':'open-lots')+'" data-value="'+lot.index+'">'+
+      (item?'<strong><span aria-hidden="true">'+item.icon+'</span> '+escapeHtml(item.name)+'</strong><small>수요 +'+item.demand+'명/시간</small><small>하차 +'+item.arrivalBonus+'점/100명</small>':'<strong>＋</strong><small>빈 부지</small>')+'</button>';
+  }).join('')+'</div><p class="station-facility-total">수요 +'+fmt(demand)+'명/시간 · 하차 만족도 +'+bonus+'점/100명</p>'+
+  button(used===lots.length?'주변 시설 가득 참':'주변 시설 배치','open-lots','','secondary full',used===lots.length||state.gameOver)+'</section>';
 }
 
 export function buildView(state,id,waiting=0) {
@@ -122,17 +132,15 @@ export function buildView(state,id,waiting=0) {
       extension + button('새 노선 만들기','start-draft-from-site','','secondary full',state.lines.length >= colors.length) +
       hint('주거지에서 상권, 업무지구, 대학가 등 목적지로 갈 수 있어야 수요가 생깁니다.');
   }
-  const proposed = Object.keys(state.stations).length >= 2 && !state.lines.length
-    ? button('첫 노선 만들기','start-draft','','secondary full')
-    : '';
+  const proposed = button('새 노선 만들기','start-draft-from-site','','secondary full',state.lines.length >= colors.length);
   const linked = state.lines.filter(line => line.stops.includes(id));
   const identity = '<form data-form="station-name" class="fare-form"><label>역 이름<input name="station-name" maxlength="24" required value="' +
     escapeHtml(stationName(state,id,false)) + '"></label><button type="submit" class="secondary">이름 저장</button></form>';
   return title + identity + facts('잠재 수요','<span id="station-potential">' + potential(state,id) + '명/시간</span>','승강장 대기',
     '<span id="station-waiting">' + fmt(waiting) + '명</span>') +
     '<h3>연결 노선' + (linked.length > 1 ? ' · 환승역' : '') + '</h3>' +
-    '<div id="station-lines">' + stationLines(state,id,linked) + '</div>' + proposed + (!linked.length ? extension : '') +
-    '<div class="button-row">' + button('지도에서 시설 배치','open-lots','','secondary full') + '</div>' +
+    '<div id="station-lines">' + stationLines(state,id,linked) + '</div>' + '<div class="station-route-actions">'+extension+proposed+'</div>' +
+    stationFacilityGrid(state,id) +
     '<div id="station-contracts">' + stationContracts(state,id) + '</div>' +
     (facilitySatisfactionRate(station) ? copy('주변 시설 효과 · 이 역을 최종 목적지로 이용한 승객 100명당 도시 만족도 +'+Number((facilitySatisfactionRate(station)*100).toFixed(3))+'점') : '');
 }
