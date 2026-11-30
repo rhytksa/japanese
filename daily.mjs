@@ -35,5 +35,6 @@ export function recordOperatingHour(state, hour) {
 export function rollDay(state) {
   if (state.today.day === dayNumber(state.hours)) return;
   state.previousDay = dayReport(state);
+  state.profitStreak = state.previousDay.operatingHours>0&&state.previousDay.profit>0?(state.profitStreak??0)+1:0;
   state.today = startDay(state);
 }

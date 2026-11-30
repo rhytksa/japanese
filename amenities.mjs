@@ -1,4 +1,4 @@
-import { coastAt, isSea } from './city.mjs?v=37';
+import { coastAt, isSea } from './city.mjs?v=49';
 import { districtOf } from './districts.mjs?v=34';
 
 export const facilityTiers = {

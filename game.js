@@ -1,27 +1,28 @@
-import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=37';
-import { metricLabels, drawMetric } from './metrics.mjs?v=39';
-import { adjustSatisfaction } from './economy.mjs?v=37';
-import { activeFestival } from './festival.mjs?v=19';
-import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=37';
-import { expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=37';
-import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=37';
-import { incidentResponse, responsePrices, applyResponse, affectedTargets } from './response.mjs?v=37';
-import { dayReport } from './daily.mjs?v=33';
+import { repairQuotes } from './maintenance.mjs?v=58';
+import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=58';
+import { metricLabels, drawMetric } from './metrics.mjs?v=58';
+import { adjustSatisfaction } from './economy.mjs?v=58';
+import { activeFestival } from './festival.mjs?v=58';
+import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=58';
+import { recordGoals, expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=58';
+import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=58';
+import { incidentResponse, responsePrices, applyResponse, affectedTargets } from './response.mjs?v=58';
+import { dayReport } from './daily.mjs?v=58';
 import { gameAudio } from './audio.mjs?v=23';
-import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=37';
-import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=37';
+import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=58';
+import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=58';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=37';
+import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=58';
 import {
   areas, vehicles, kinds, intervals, colors, hourLength, minuteLength, gameMinutesPerSecond,
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
   serviceKey, serviceInfo, unlockAreas, dailyForecast, advanceHour, roundMoney, stationName, potential, routePath, scheduledService, nextServiceHour, skipOffHours, usedTrainOffer
-} from './model.mjs?v=37';
-import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=43';
+} from './model.mjs?v=58';
+import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=58';
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
-  incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=47';
+  metricDetailView, crowdingPolicyView, satisfactionHistoryView, incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
+} from './views.mjs?v=58';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -39,7 +40,7 @@ function getKstInfo(ts = Date.now()) {
   return { todayISO: `${y}-${m}-${d}`, dayStart, weekStart, monthStart, yearStart, fmtDate };
 }
 
-async function fetchFirebaseRankings(period = 'day') {
+async function fetchFirebaseRankings(period = 'day', terrain='all') {
   const res = await fetch(`${FIREBASE_DB_URL}/rankings.json`, { cache: 'no-store' });
   if (!res.ok) throw new Error();
   const raw = await res.json();
@@ -48,7 +49,7 @@ async function fetchFirebaseRankings(period = 'day') {
   const startMap = { day: kst.dayStart, week: kst.weekStart, month: kst.monthStart, year: kst.yearStart };
   const start = startMap[period] ?? kst.dayStart;
   const filtered = list
-    .filter(item => (item.timestamp ?? 0) >= start)
+    .filter(item => (item.timestamp ?? 0) >= start && (terrain==='all'||(item.terrain??'기존 지도')===terrain))
     .sort((a, b) => b.score - a.score || (a.timestamp ?? 0) - (b.timestamp ?? 0));
   return {
     entries: filtered.slice(0, 30),
@@ -459,7 +460,7 @@ function inspectionDay(next) {
 }
 function updateStats() {
   updateClock();
-  $('map-title').textContent = state.city.name + ' 노선도';
+  $('map-title').textContent = state.city.name + ' 노선도'+(state.city.terrain?' · '+state.city.terrain:'');
   $('map').setAttribute('aria-label',state.city.name+' 지도. 드래그 또는 방향키로 이동합니다.');
   $('free-mode-label').hidden = !state.freeMode;
   setMetric('score',fmt(scoreCard(state).score),'점');
@@ -491,7 +492,7 @@ function updateStats() {
   if (night) {
     const focused = document.activeElement?.id;
     const next = nextServiceHour(state);
-    $('night-report').innerHTML = nightReportView(report,next,state.hours);
+    $('night-report').innerHTML = nightReportView(report,next,state.hours,state);
     if (focused === 'skip-night' || focused === 'open-night-inspection') $(focused)?.focus({preventScroll:true});
     if (nightInspectionDialog.open) {
       $('night-inspection-options').innerHTML = nightInspectionView(state,inspectionDay(next));
@@ -515,15 +516,12 @@ function renderPanel() {
     fleet:() => fleetView(state),
     maintenance:() => maintenanceView(state),
     finance:() => financeView(state,daily()),
-    career:() => careerView(state,rankings(),cityPopulation(state))
+    career:() => careerView(state)
   };
   panel.innerHTML = views[tab]();
   const service = panel.querySelector('[data-form="service"]');
   if (service && lineSelected()) servicePreview(lineSelected(),service);
-  if (tab === 'career') {
-    renderOnlineRanking();
-    if (!$('panel-sheet').hidden && onlineRanking.phase === 'idle') refreshOnlineRanking();
-  }
+
 }
 let incidentMarkup;
 let selectedIncidentId = null;
@@ -672,9 +670,8 @@ function tick() {
   else if (tab === 'fleet') {
     const inventory = $('fleet-inventory');
     $('fleet-cash').textContent = fleetCash(state);
-    for (const node of panel.querySelectorAll('[data-car-balance]')) {
-      node.textContent = purchaseBalance(state,vehicles[node.dataset.carBalance]);
-      node.closest('button').disabled = state.cash < vehicles[node.dataset.carBalance].cost;
+    for (const node of panel.querySelectorAll('[data-action="buy-train"]')) {
+      node.disabled = state.cash < vehicles[node.dataset.value].cost || state.gameOver;
     }
     const focused = inventory.contains(document.activeElement) ? document.activeElement.dataset.value : null;
     const content = fleetInventory(state);
@@ -684,7 +681,7 @@ function tick() {
     }
     if ($('sale-dialog').open) refreshSale();
   }
-  else if (tab === 'career') renderPanel();
+  else if (tab === 'career') {const opened=[...panel.querySelectorAll('.goal-group')].map(d=>d.open);renderPanel();panel.querySelectorAll('.goal-group').forEach((d,i)=>d.open=opened[i]??false);}
   else if (result.grew && (tab === 'city' || tab === 'build' && !state.stations[selected])) renderPanel();
   else if (tab === 'build' && $('station-lines')) {
     const cards = $('station-lines');
@@ -721,6 +718,7 @@ function tick() {
       const itemLine = state.lines.find(entry => entry.id === Number(item.dataset.value));
       item.querySelector('.line-operations').textContent = lineOperations(state,itemLine);
       item.querySelector('.line-crowding').textContent = lineCrowdingBadge(state,itemLine);
+      const net=item.querySelector('.line-net');if(net)net.textContent=lineHourlyNet(state,itemLine);
     }
   }
 }
@@ -910,6 +908,17 @@ function finishDraft() {
     (plan.newStations.length ? ' 역 '+plan.newStations.length+'곳도 건설했습니다.' : '') +
     (noise ? ' 소음 민원이 접수되었습니다.' : ''));
   return true;
+}
+function repairAssets(kind,id,night=false) {
+  if(state.gameOver)return false;
+  const quotes=repairQuotes(state,kind,id,night).filter(q=>night||kind!=='line'||!Object.values(q.asset.services).some(s=>s.enabled));
+  if(kind==='line'&&!night&&!quotes.length){toast('노선 운행을 모두 중지한 후 수리하세요.');return false;}
+  const cost=roundMoney(quotes.reduce((s,x)=>s+x.cost,0));
+  if(!cost||!transact((night?'야간 ':'')+(kind==='train'?'차량':'선로')+' 수리',-cost))return false;
+  for(const {asset} of quotes){asset.durability=100;asset.repairUntil=night?state.hours:state.hours+1;}
+  state.cost=roundMoney(state.cost+cost);
+  state.today.cost=roundMoney(state.today.cost+cost);
+  resetTraffic();toast('수리 완료 · '+money(cost));return true;
 }
 function buyTrain(cars) {
   const type = vehicles[cars];
@@ -1171,6 +1180,7 @@ function buildSiding(id) {
 }
 function commit() {
   awardTutorialProgress(state);
+  recordGoals(state);
   if (state.gameOver) finishGame();
   forecast = null;
   announceUnlocks(unlockAreas(state));
@@ -1317,29 +1327,12 @@ function togglePlacement(on) {
 $('zoom-out').addEventListener('click',()=>{camera.zoomBy(1/1.25);updateCamera();});
 $('zoom-in').addEventListener('click',()=>{camera.zoomBy(1.25);updateCamera();});
 $('zoom-fit').addEventListener('click',()=>{camera.fit();updateCamera();});
-let lastOutskirts;
-$('new-outskirts').addEventListener('click',()=>{
-  const sites = state.city.sites.filter(site=>site.frontier && state.unlocked.includes(site.area));
-  const tier = sites.at(-1)?.frontier;
-  if (!tier) {
-    const {remaining} = outskirtsProgress(state);
-    toast(remaining ? '외곽 개발까지 인구 '+fmt(remaining)+'명 증가가 필요합니다.' : '다음 날 새 외곽 지역이 지도에 생깁니다.');
-    return;
-  }
-  const wave = sites.filter(site=>site.frontier===tier);
-  const point = wave[(wave.indexOf(lastOutskirts)+1)%wave.length];
-  lastOutskirts = point;
-  camera.focusPoint(point);
-  updateCamera();
-  toast(point.name+' · '+(state.stations[state.city.sites.indexOf(point)] ? '건설된 역' : '신규 역 후보지'));
-});
-
 const onlineRankDialog = $('online-rank-dialog');
 let rankingRequest;
 
 function renderOnlineRanking() {
   const active = document.activeElement;
-  const containers = [$('online-rankings'),onlineRankDialog.open ? $('online-rank-content') : null];
+  const containers = [null,onlineRankDialog.open ? $('online-rank-content') : null];
   for (const [index,section] of containers.entries()) {
     if (!section) continue;
     const restoreFocus = Boolean(active?.dataset.action && section.contains(active));
@@ -1361,7 +1354,7 @@ async function refreshOnlineRanking() {
     if (onlineRanking.history) {
       Object.assign(onlineRanking,{ entries:[], hasMore:false, phase:'ready' });
     } else {
-      const { entries, firstDate, lastDate, hasMore } = await fetchFirebaseRankings(onlineRanking.period);
+      const { entries, firstDate, lastDate, hasMore } = await fetchFirebaseRankings(onlineRanking.period,onlineRanking.terrain??'all');
       if (request.signal.aborted) return;
       Object.assign(onlineRanking,{ entries, firstDate, lastDate, hasMore, phase:'ready' });
     }
@@ -1374,6 +1367,7 @@ async function refreshOnlineRanking() {
 }
 
 const rankingActions = {
+  'rank-terrain':value=>{onlineRanking.terrain=value;onlineRanking.history=false;onlineRanking.page=1;refreshOnlineRanking();},
   'rank-period':value=>{
     if (onlineRanking.period === value && !onlineRanking.history) return;
     Object.assign(onlineRanking,{period:value,history:false,page:1});
@@ -1476,6 +1470,9 @@ function renderMetrics() {
   const canvas=$('metric-chart');
   canvas.setAttribute('aria-label',label+' 그래프 · 시작 '+fmt(points[0][activeMetric])+unit+' · 현재 '+fmt(current[activeMetric])+unit);
   drawMetric(canvas,points,activeMetric);
+  const history=$('metric-satisfaction-history');history.hidden=activeMetric!=='satisfaction';if(!history.hidden)history.innerHTML=satisfactionHistoryView(state);
+  const policy=$('metric-crowding-policy');policy.hidden=activeMetric!=='load';if(!policy.hidden){const markup=crowdingPolicyView(state,'metric');if(policy.innerHTML!==markup)policy.innerHTML=markup;}
+  const detail=$('metric-detail');const markup=metricDetailView(state,activeMetric,cityPopulation(state),state.today.riders,currentMinute());detail.hidden=!markup;if(detail.innerHTML!==markup){const expanded=[...detail.querySelectorAll('details')].map(d=>d.open);const scroll=detail.scrollTop;detail.innerHTML=markup;detail.querySelectorAll('details').forEach((d,i)=>d.open=expanded[i]??false);detail.scrollTop=scroll;}
 }
 function openMetrics(key) {
   activeMetric = key;
@@ -1548,6 +1545,10 @@ rankingForm.addEventListener('submit',async event=>{
    const payload = {
   nickname,
   city: run.finalScore.city,
+   terrain: run.city.terrain ?? '기존 지도',
+   mapSeed: run.city.seed ?? null,
+   gameVersion:58,
+   fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
   cash: run.finalScore.cash,
@@ -1634,6 +1635,8 @@ const actions = {
   'build-station':buildStation,
   'build-on-lot':buildOnLot,
   'return-station':() => { tab='build'; selectedLot=null; return true; },
+  'repair-train':value=>repairAssets('train',value),
+  'repair-line':value=>repairAssets('line',value),
   'buy-train':value => buyTrain(Number(value)),
   'save-line':finishDraft,
   'start-draft-from-site':() => {
@@ -1837,8 +1840,21 @@ panel.addEventListener('input',event=>{
   form.querySelector('#service-error').hidden = true;
   servicePreview(lineSelected(),form);
 });
+function setCrowdingCap(value) {
+ const cap=Number(value);
+ if(state.gameOver||![100,125,150,175,200].includes(cap))return false;
+ state.maxCrowding=cap;state.allowOvercapacity=cap>100;commit();
+ if(metricDialog.open)renderMetrics();
+ return true;
+}
+$('metric-crowding-policy').addEventListener('change',event=>{
+ if(event.target.name==='metric-max-crowding'&&event.target.checked)setCrowdingCap(event.target.value);
+});
 panel.addEventListener('change',event=>{
   const input = event.target;
+  if (input.name === 'max-crowding' && !state.gameOver) {
+    setCrowdingCap(input.value);return;
+  }
   if (input.name === 'overcapacity' && !state.gameOver) {
     state.allowOvercapacity = input.checked;
     commit();
@@ -1875,7 +1891,38 @@ for (const [id,direction] of [['incident-prev',-1],['incident-next',1]]) {
 incidentDialog.addEventListener('close',()=>{
   if (!incidentOpen.hidden && compactLayout.matches) incidentOpen.focus({preventScroll:true});
 });
+$('night-report').addEventListener('change',event=>{
+  const key=event.target.dataset.nightPlan;
+  if(!key||state.gameOver)return;
+  const selected=new Set(state.nightPlan??[]);
+  if(event.target.checked)selected.add(key);else selected.delete(key);
+  state.nightPlan=[...selected];save();updateStats();
+});
 $('night-report').addEventListener('click',event => {
+  if(event.target.closest('#toggle-night-plan')){const keys=[...$('night-report').querySelectorAll('[data-night-plan]:not(:disabled)')].map(n=>n.dataset.nightPlan);const all=keys.every(k=>(state.nightPlan??[]).includes(k));state.nightPlan=all?[]:keys;save();updateStats();return;}
+
+  if(event.target.closest('#apply-night-plan')&&!$('night-log').hidden&&!scheduledService(state)&&!state.gameOver){
+    const chosen=state.nightPlan??[];
+    const day=inspectionDay(nextServiceHour(state));
+    const offers=nightInspectionOffers(state,day).filter(x=>!x.done&&chosen.includes('inspect-'+x.key));
+    const repairs=['train','line'].filter(k=>chosen.includes('repair-'+k));
+    const total=roundMoney(offers.reduce((s,x)=>s+x.cost,0)+repairs.reduce((s,k)=>s+repairQuotes(state,k,'all',true).reduce((n,x)=>n+x.cost,0),0));
+    if(!total||state.cash<total){toast('정비 비용을 확인하세요.');return;}
+    for(const k of repairs)if(repairQuotes(state,k,'all',true).length)repairAssets(k,'all',true);
+    const cost=roundMoney(offers.reduce((s,x)=>s+x.cost,0));
+    if(cost&&transact('야간 예방 점검',-cost)){
+      recordNightInspection(state,offers,day);
+      state.cost=roundMoney(state.cost+cost);
+      state.today.cost=roundMoney(state.today.cost+cost);
+      state.today.inspectionCost=roundMoney((state.today.inspectionCost??0)+cost);
+      state.nightInspectionCost=roundMoney((state.nightInspectionCost??0)+cost);
+    }
+    commit();toast('선택 야간 정비 완료 · '+money(total));return;
+  }
+
+  const repair=event.target.closest('[data-night-repair]')?.dataset.nightRepair;
+  if(repair && !$('night-log').hidden && !scheduledService(state)){if(repairAssets(repair,'all',true))commit();return;}
+
   if (event.target.closest('#open-night-inspection') && !$('night-log').hidden) {
     inspectionPausedRun = running ? state : null;
     $('night-inspection-options').innerHTML = nightInspectionView(state,inspectionDay(nextServiceHour(state)));
@@ -2001,6 +2048,7 @@ function openResetDialog() {
   const dialog = $('reset-dialog');
   dialog.returnValue = 'cancel';
   $('city-name-input').value = '해온시';
+  document.querySelector('input[name="city-terrain"][value="random"]').checked=true;
   dialog.showModal();
 }
 for (const button of [$('reset'),restartAfterGameOver,$('ranking-reset')]) {
@@ -2014,7 +2062,7 @@ $('reset-dialog').addEventListener('close',() => {
   if (onlineRankDialog.open) onlineRankDialog.close();
   if (finalDialog.open) finalDialog.close();
   closeStatusDetails();
-  state = newGame(undefined,$('city-name-input').value.trim() || '해온시');
+  state = newGame(undefined,$('city-name-input').value.trim() || '해온시',document.querySelector('input[name="city-terrain"]:checked')?.value??'random');
   gameOverAnnounced = false;
   $('ranking-nickname').value = '';
   selected = 5;

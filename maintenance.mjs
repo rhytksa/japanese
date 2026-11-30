@@ -73,3 +73,11 @@ export function upkeep(state) {
   }
   return { stations, cost, quality:stations ? quality-1.25 : 0 };
 }
+
+export const durability = asset => Math.max(0,Math.min(100,Number.isFinite(asset.durability)?asset.durability:100));
+export const durabilityRisk = asset => 1+9*Math.pow(1-durability(asset)/100,2);
+export const wearFactor = (state,key,hour) => (state.maintenance?.[key==='trains'?'trainInspections':'inspections']?.valueOf() ? .7 : 1)*(state.nightInspections?.[key]?.day===Math.floor(hour/24)+1 ? .8 : 1);
+export function repairQuotes(state,kind,id='all',night=false) {
+ const assets=kind==='train'?state.fleet:state.lines;
+ return assets.filter(a=>(id==='all'||String(a.id)===String(id))&&durability(a)<99.999).map(asset=>({asset,cost:Math.max(.1,Math.round((100-durability(asset))*(kind==='train'?asset.cars*1.5:Math.max(2,asset.track.length*2))*(night ? .8 : 1)*10)/10)}));
+}

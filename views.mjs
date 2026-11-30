@@ -1,17 +1,18 @@
-import { maintenance, upkeep, inspectionRiskFactor, nightInspectionFactor, nightInspectionOffers } from './maintenance.mjs?v=37';
-import { trackWork } from './track-work.mjs?v=37';
-import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=37';
-import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=37';
-import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=37';
-import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate, stationLots } from './amenities.mjs?v=37';
-import { averageFare, minFare, maxFare, maxExpressFare, fareStep, currentFare, currentExpressFare, fareDemand, fareExpectations, satisfactionDemand } from './economy.mjs?v=37';
+import { durability, repairQuotes } from './maintenance.mjs?v=58';
+import { maintenance, upkeep, inspectionRiskFactor, nightInspectionFactor, nightInspectionOffers } from './maintenance.mjs?v=58';
+import { trackWork } from './track-work.mjs?v=58';
+import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=58';
+import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=58';
+import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=58';
+import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate, stationLots } from './amenities.mjs?v=58';
+import { averageFare, minFare, maxFare, maxExpressFare, fareStep, currentFare, currentExpressFare, fareDemand, fareExpectations, satisfactionDemand } from './economy.mjs?v=58';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=37';
+import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=58';
 import {
   areas, vehicles, kinds, intervals, colors,
   stationName, potential, serviceInfo, serviceKey, trainAssignments, lineSegments, peakOccupancy, occupancyBand,
   expressReady, passingSections, sidingCost, routePath, usedTrainOffer, prepareRouteDraft, dailyForecast
-} from './model.mjs?v=37';
+} from './model.mjs?v=58';
 
 export const fmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits:1 }).format;
 export function moneyParts(value, withSign = false) {
@@ -118,9 +119,9 @@ function stationFacilityGrid(state,id) {
   return '<section class="station-facilities"><h3>주변 시설 <small>'+used+' / '+lots.length+'개</small></h3><div class="station-facility-grid">'+lots.map(lot=>{
     const item = amenities[lot.key];
     return '<button type="button" class="secondary station-facility-slot'+(item?' occupied':' empty')+'" data-action="'+(item?'view-station-facility':'open-lots')+'" data-value="'+lot.index+'">'+
-      (item?'<strong><span aria-hidden="true">'+item.icon+'</span> '+escapeHtml(item.name)+'</strong><small>수요 +'+item.demand+'명/시간</small><small>하차 +'+item.arrivalBonus+'점/100명</small>':'<strong>＋</strong><small>빈 부지</small>')+'</button>';
+      (item?'<strong><span aria-hidden="true">'+item.icon+'</span> '+escapeHtml(item.name)+'</strong><small>수요 +'+item.demand+'명/시간</small><small>하차 +'+item.arrivalBonus+'점/100명</small>':'<strong>＋</strong><small>빈 부지 · 시설 배치</small>')+'</button>';
   }).join('')+'</div><p class="station-facility-total">수요 +'+fmt(demand)+'명/시간 · 하차 만족도 +'+bonus+'점/100명</p>'+
-  button(used===lots.length?'주변 시설 가득 참':'주변 시설 배치','open-lots','','secondary full',used===lots.length||state.gameOver)+'</section>';
+  '</section>';
 }
 
 export function buildView(state,id,waiting=0,selections={}) {
@@ -165,7 +166,7 @@ export function stationLines(state,id,linked=state.lines.filter(line => line.sto
     return '<button class="line-choice" type="button" data-action="station-line" data-value="' + line.id + '">' +
       '<span class="line-summary"><i class="line-dot" style="--route:' + line.color + '"></i>' + escapeHtml(line.name) +
       '<span class="line-tag">' + endpoints + '</span></span><small>' + summary +
-      ' · <span class="line-crowding">' + lineCrowdingBadge(state,line) + '</span></small></button>';
+      ' · <span class="line-crowding">' + lineCrowdingBadge(state,line) + '</span>'+'</small></button>';
   }).join('') + '</div>';
 }
 
@@ -222,6 +223,11 @@ export function extendableLines(state,id) {
   return state.lines.filter(line => !line.circular && !line.stops.includes(id));
 }
 
+export function lineHourlyNet(state,line) {
+  const entries=Object.entries(state.last?.services??{}).filter(([key])=>key.startsWith(line.id+':'));
+  return entries.length?'순익 '+money(entries.reduce((sum,[,s])=>sum+(s.revenue??0)-(s.cost??0),0),true)+'/h':'순익 —';
+}
+
 export function lineChoices(state,lines,action,currentLine) {
   return '<div class="line-list operating-lines" role="group" aria-label="' +
     (currentLine === undefined ? '연장 가능한 노선' : '운행 노선') + '">' + lines.map(line => {
@@ -231,7 +237,7 @@ export function lineChoices(state,lines,action,currentLine) {
       '"></i><strong class="line-name">' + escapeHtml(line.name) + '</strong><span class="line-tag">' +
       (line.circular ? '순환선' : '일반 노선') + ' · ' + line.stops.length + '역</span></span>' +
       '<small><span class="line-operations">' + lineOperations(state,line) + '</span> · ' +
-      '<span class="line-crowding">' + lineCrowdingBadge(state,line) + '</span></small></button>';
+      '<span class="line-crowding">' + lineCrowdingBadge(state,line) + '</span>'+(currentLine===undefined?'':' · <span class="line-net">'+lineHourlyNet(state,line)+'</span>')+'</small></button>';
   }).join('') + '</div>';
 }
 
@@ -373,13 +379,23 @@ export function lineView(state, lineId, kind, draft, forecast) {
     '<div class="service-tabs" aria-label="운행 계통">' + Object.entries(kinds).map(([id,label]) =>
       '<button type="button" data-action="show-service" data-value="' + id + '" aria-pressed="' + (kind === id) + '">' + label +
       '</button>').join('') + '</div>' +
-    (kind === 'express' ? expressStopsForm(state,line) + passingTrackView(state,line) : '')) + serviceForm(state,line,kind) +
+    (kind === 'express' ? expressStopsForm(state,line) + passingTrackView(state,line) : '')) + serviceForm(state,line,kind) + trackMaintenanceView(state,line) +
     '<div class="button-row">' + button('지도에서 혼잡도 보기','show-crowding',line.id) + '</div>' + routeIdentity(line) +
     '<h3>정차 순서</h3>'+stopsHtml(state,routePath(line))+
     '<h3>실적과 일일 예상</h3><div id="line-live">' + liveLine(state,line.id,kind) + '</div>' +
     row('노선 하루 예상 운영비','<strong id="line-forecast-cost">' + money(report.cost) + '</strong>') +
     row('노선 하루 예상 손익',bankable(report.revenue - report.cost,'line-forecast')) +
     copy('하루 예상은 장애가 없는 시간표 기준입니다. 실제 배차가 촘촘할수록 운행비가 늘어납니다.');
+}
+
+function durabilityBar(asset) {
+  const d=durability(asset);
+  return '<span class="durability-row"><small>내구도</small><span class="durability-track"><i style="width:'+d+'%;background:'+(d>=80?'#398568':d>=50?'#c49b39':'#c64c42')+'"></i></span><b>'+fmt(d)+'%</b></span>';
+}
+function trackMaintenanceView(state,line) {
+  const running=Object.values(line.services).some(s=>s.enabled);
+  const q=repairQuotes(state,'line',line.id)[0];
+  return '<section class="track-maintenance"><h3>선로 관리</h3><div class="track-maintenance-row">'+durabilityBar(line)+button(q?'수리 '+money(q.cost):'수리','repair-line',line.id,'secondary',!q||running||state.gameOver)+'</div><small>'+ (running?'완행·급행 운행을 모두 중지하면 수리할 수 있습니다.':'운행 중단 상태 · 수리 가능')+'</small></section>';
 }
 
 export function fleetInventory(state) {
@@ -390,9 +406,8 @@ export function fleetInventory(state) {
     const line = state.lines.find(entry => String(entry.id) === id);
     const assignment = line ? escapeHtml(line.name) + ' ' + kinds[kind] : '기지 대기';
     const offer = usedTrainOffer(state,train);
-    return '<article class="fleet-vehicle"><div><strong>' + trainLabel(train) + '</strong>' +
-      '<small>'+assignment+(offer.broken ? ' · 고장' : '')+' · '+fmt(offer.age)+'일 · 중고 '+money(offer.value)+'</small></div>' +
-      button('판매','sell-train',train.id,'secondary',offer.assigned || offer.broken) + '</article>';
+    const q=repairQuotes(state,'train',train.id)[0];
+    return '<article class="fleet-vehicle compact-vehicle"><div class="vehicle-head"><strong>'+String(train.id).padStart(3,'0')+' · '+train.cars+'량</strong><div class="vehicle-buttons">'+button(q?'수리 '+money(q.cost):'수리','repair-train',train.id,'secondary',!q||state.gameOver)+button('판매 '+money(offer.value),'sell-train',train.id,'secondary',offer.assigned||offer.broken||state.gameOver)+'</div></div><small>'+assignment+(offer.broken?' · 고장':'')+' · '+fmt(offer.age)+'일</small>'+durabilityBar(train)+'</article>';
   }).join('');
 }
 
@@ -403,11 +418,10 @@ export const purchaseBalance = (state,vehicle) => state.cash >= vehicle.cost
 export function fleetView(state) {
   return heading('차량기지') + '<p id="fleet-cash">' + fleetCash(state) + '</p>' +
     (state.lines.length ? button('노선에 차량 배정','assign-fleet','','primary full') : '') +
-    '<div class="options">' + Object.entries(vehicles).map(([cars,vehicle]) =>
+    '<div class="options vehicle-purchase-grid">' + Object.entries(vehicles).map(([cars,vehicle]) =>
       '<button class="option" type="button" data-action="buy-train" data-value="' + cars + '"' + disabled(state.cash < vehicle.cost) + '><span>' +
-      cars + '량 편성 구매<small>열차 1회에 ' + vehicle.capacity + '명 수송 · <span data-car-balance="' + cars +
-      '">' + purchaseBalance(state,vehicle) + '</span></small></span><b>' + money(vehicle.cost) + '</b></button>').join('') +
-    '</div><h3>보유 차량 ' + state.fleet.length + '대</h3><div class="fleet-inventory" id="fleet-inventory">' +
+      cars + '량<small>'+vehicle.capacity+'명/회</small></span><b>' + money(vehicle.cost) + '</b></button>').join('') +
+    '</div><h3>보유 차량 ' + state.fleet.length + '대</h3>'+button('전체 차량 수리 · '+money(repairQuotes(state,'train').reduce((s,x)=>s+x.cost,0)),'repair-train','all','secondary full',!repairQuotes(state,'train').length||state.gameOver)+'<div class="fleet-inventory" id="fleet-inventory">' +
     fleetInventory(state) + '</div>';
 }
 
@@ -427,7 +441,7 @@ export function cityView(state,plot,baseline) {
     return '<button class="option city-development-option" type="button" data-action="develop-city" data-value="' + kind + '"><span>' +
       item.name + (current ? ' 확장' : ' 개발') + '<small>' + offer.level + '단계 · 정원 ' + fmt(offer.target) +
       '명 · 일자리 ' + fmt(offer.jobs) + '개</small><small>예상 일일 승객 '+fmt(before.riders)+' → '+fmt(after.riders)+'명 ('+signed(after.riders-before.riders)+'명)</small>'+
-      '<small>예상 일일 운임 수입 '+money(before.revenue)+' → '+money(after.revenue)+' ('+money(after.revenue-before.revenue,true)+')</small></span><b>' + money(offer.cost) + '</b></button>';
+      '<small>예상 일일 운임 수입 '+money(before.revenue)+' → '+money(after.revenue)+' ('+money(after.revenue-before.revenue,true)+')</small><small>주변 역 생성 촉진 +'+(offer.level*20)+'%p</small></span><b>' + money(offer.cost) + '</b></button>';
   }).join('');
   return heading(plot.name,area.name + ' 도시 개발') +
     copy('주거단지·상업거리·업무지구에 투자하면 인구와 일자리가 늘어 가까운 역의 이용 수요가 증가합니다. 필수 건설은 아닙니다.') +
@@ -441,18 +455,11 @@ export function cityView(state,plot,baseline) {
 }
 
 function goalRows(state) {
-  const day = Math.floor(state.hours/24)+1;
-  return ['west','east'].map(key => {
-    const area = areas[key];
-    const unlocked = state.unlocked.includes(key);
-    const amount = Math.min(state.revenue,area.revenue);
-    const extra = key === 'west' ? '역 ' + Math.min(Object.keys(state.stations).length,area.stations) + '/' + area.stations + '개' :
-      '환승 ' + fmt(Math.min(state.transfers,area.transfers)) + '/' + area.transfers + '명';
-    return row(area.name + ' ' + (unlocked ? '개방' : '해금 목표'),'<strong>' +
-      (unlocked ? '완료' : area.unlockDay+'일차부터 · '+fmt(amount) + '/' + fmt(area.revenue) + '만 원 · ' + extra) + '</strong>') +
-      (unlocked ? '' : button(area.name+' 건설권 · '+money(expansionFees[key]),'buy-permit',key,'secondary',
-        day < area.unlockDay || state.cash < expansionFees[key]));
-  }).join('');
+ const day=Math.floor(state.hours/24)+1,stations=Object.keys(state.stations).length;
+ return ['south','west','north','east'].map(key=>{
+ const a=areas[key],open=state.unlocked.includes(key);
+ return '<section class="goal-group"><strong>'+a.name+' · '+(open?'개방 완료':a.unlockDay+'일차부터')+'</strong>'+(open?'':row('운영 일수',fmt(day)+' / '+a.unlockDay)+row('건설 역',fmt(stations)+' / '+a.stations)+(a.riders?row('누적 승객',fmt(state.riders)+' / '+fmt(a.riders)):row('누적 환승',fmt(state.transfers)+' / '+fmt(a.transfers))))+'</section>';
+ }).join('');
 }
 
 export function financeResults(state,forecast) {
@@ -470,7 +477,7 @@ export function financeResults(state,forecast) {
     row('하루 예상 손익',bankable(forecast.revenue-forecast.cost)) +
     facts('최고 혼잡도',percent(last.load),'지난 1시간 미수송',fmt(last.waiting) + '명') +
     facts('하루 예상 수요',fmt(forecast.riders+forecast.waiting) + '명','하루 예상 최고 혼잡',percent(forecast.load)) +
-    '<h3>도시 확장</h3>' + goalRows(state) + '<h3>최근 거래</h3><div class="ledger">' +
+    '<h3>최근 거래</h3><div class="ledger">' +
     (state.ledger.length ? state.ledger.map(entry => row(escapeHtml(entry.label),bankable(entry.amount))).join('') : copy('아직 거래가 없습니다.')) + '</div>';
 }
 
@@ -492,9 +499,7 @@ export function statusView(state,population,metro,minute) {
       .map(([key,label])=>'<button type="button" class="secondary" data-metric="'+key+'">'+label+' 추이</button>').join('')+'</div>';
 }
 
-export function morningView(state) {
-  const news = cityNews(state);
-  const report = state.previousDay;
+export function satisfactionHistoryView(state) {
   const logs = state.satisfactionLogs ?? [];
   const logHtml = logs.length
     ? logs.map(entry => row(
@@ -506,16 +511,19 @@ export function morningView(state) {
         '<strong class="' + signClass(state.satisfactionChange ?? 0) + '">' + signed(state.satisfactionChange ?? 0) + '점</strong>'
       );
 
+
+ return '<div class="satisfaction-history"><h3>만족도 상승·하락 사유</h3>'+logHtml+'</div>';
+}
+
+export function morningView(state) {
+  const news = cityNews(state);
+  const report = state.previousDay;
   return '<h2 id="morning-title">'+escapeHtml(state.city.name)+' 시민일보</h2>' +
     copy(fmt(news.day)+'일차 · 아침 운영일지') +
     (report ? '<div class="morning-report"><h3>전날 운영 실적</h3>' +
       row('승객 / 운영 손익','<strong>'+fmt(report.riders)+'명 · '+money(report.profit,true)+'</strong>') +
       row('만족도 변화 / 최고 혼잡도','<strong>'+signed(report.satisfactionChange)+'점 · '+
         (report.peak === null ? '기록 없음' : percent(report.peak))+'</strong>') + '</div>' : '') +
-    '<div class="morning-report"><h3>승객 만족도 상승·하락 사유 (현재 ' + fmt(state.satisfaction) + '점)</h3>' +
-      logHtml +
-      hint('※ 배차 지연·혼잡(90% 이상)·미해결 민원이 있으면 하락하고, 원활한 수송·역 주변 편의시설·야간/첫차 운행·주민 요청 달성 시 상승합니다.') +
-    '</div>' +
     news.stories.map(([title,body],index)=>{
       const requested = index === 0 && news.request.id !== null && !news.request.fulfilled;
       return '<article class="news-story'+(requested ? ' station-request' : '')+'"><strong>'+escapeHtml(title)+'</strong>'+
@@ -537,7 +545,7 @@ function rankingRows(ranking) {
       const period = entry.periodKey?.replace('-', '년 ');
       const first = ranking.history ? escapeHtml(period+(ranking.period === 'month' ? '월' : '년')) : i+1;
       return '<tr>' + [
-        first,escapeHtml(entry.nickname || '—'),escapeHtml(entry.city),fmt(entry.score),fmt(entry.day),money(entry.cash),fmt(entry.satisfaction)+'점',entry.stations,entry.lines
+        first,escapeHtml(entry.nickname || '—'),escapeHtml(entry.city)+' · '+escapeHtml(entry.terrain || '기존 지도'),fmt(entry.score),fmt(entry.day),money(entry.cash),fmt(entry.satisfaction)+'점',entry.stations,entry.lines
       ].map(value=>'<td>'+value+'</td>').join('')+'</tr>';
     }).join('')+'</tbody></table></div>';
 }
@@ -556,7 +564,7 @@ export function onlineRankingsView(state,ranking,standalone=false) {
     button('이전','rank-page','-1','secondary',ranking.page<2 || ranking.phase==='loading')+
     '<span>'+fmt(ranking.page)+'쪽</span>'+
     button('다음','rank-page','1','secondary',!ranking.hasMore || ranking.phase==='loading')+'</div>' : '';
-  return (standalone ? '' : '<h3>온라인 도시 랭킹</h3>') + toggles +
+  return (standalone ? '' : '<h3>온라인 도시 랭킹</h3>') + toggles + '<div class="button-row rank-terrain">'+['all','하천','해안','군도','산악','평야','호수','기존 지도'].map(t=>'<button type="button" class="secondary" data-action="rank-terrain" data-value="'+t+'" aria-pressed="'+(t===(ranking.terrain??'all'))+'">'+(t==='all'?'전체 지형':t)+'</button>').join('')+'</div>'+
     (title ? '<p class="rank-period-title">'+escapeHtml(title)+'</p>' : '') +
     (ranking.history ? '' : copy('한국 시간 기준 · 상위 30개 기록')) + own +
     '<div class="button-row">'+historyToggle+(state.gameOver && !standalone ?
@@ -565,30 +573,30 @@ export function onlineRankingsView(state,ranking,standalone=false) {
     (ranking.message ? '<p class="hint" role="status">'+escapeHtml(ranking.message)+'</p>' : '')+rankingRows(ranking)+pages;
 }
 
-export function careerView(state,rankings,population) {
-  const score = scoreCard(state);
-  const modes = modeShare(state,population);
-  const news = cityNews(state);
-  const records = rankings.length ? '<div class="rank-scroll"><table><thead><tr>' +
-    ['순위','도시','총점','게임 시각','플레이 시간','자금','만족도','역','노선'].map(label=>'<th>'+label+'</th>').join('') +
-    '</tr></thead><tbody>' + rankings.map((entry,i) => '<tr>' + [
-      i+1,escapeHtml(entry.city),fmt(entry.score),entry.day+'일차 '+String(entry.hour).padStart(2,'0')+':'+String(entry.minute).padStart(2,'0'),
-      Math.floor((entry.playedSeconds ?? 0)/60)+'분 '+(entry.playedSeconds ?? 0)%60+'초',money(entry.cash),fmt(entry.satisfaction)+'점',entry.stations,entry.lines
-    ].map(value=>'<td>'+value+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>' : copy('저장된 랭킹이 없습니다.');
-  return heading('도시 운영 기록',escapeHtml(state.city.name)) +
-    facts('운영 점수',fmt(score.score)+'점','현재 자금',money(state.cash)) +
-    '<section id="online-rankings" aria-label="온라인 도시 랭킹"></section><h3>목표 달성</h3>' + goals(state).map(([label,value,target]) =>
-      row(label,'<strong>'+(value>=target?'달성':fmt(value)+' / '+fmt(target))+'</strong>')).join('') +
-    copy('목표당 200점 · 전날 지하철 분담률 보너스 최대 1,500점') +
-    '<h3>교통 수송 분담률</h3>' + row('지하철 분담률','<strong>'+percent(modes.share)+'</strong>') +
-    row('인구 대비 오늘 지하철 이용 건수','<strong>'+percent(modes.perResident)+'</strong>') +
-    copy('오늘 수송량 · 지하철 '+fmt(modes.metro)+'명 · 버스 약 '+fmt(modes.bus)+'명 · 페리 약 '+fmt(modes.ferry)+'명') +
-    copy('버스·페리 수송량은 모의 추정치입니다. 지하철 대기·이동 시간이 길면 일부 수요를 버스·페리에 빼앗깁니다.') +
-    '<h3>'+escapeHtml(state.city.name)+' 시민일보 · '+news.day+'일차</h3>' +
-    news.stories.map(([title,body])=>'<article class="news-story"><strong>'+escapeHtml(title)+'</strong>'+copy(escapeHtml(body))+'</article>').join('') +
-    '<h3>이 브라우저의 랭킹</h3>' + (state.freeMode || state.gameOver ? '' : button('현재 점수 기록','save-score')) + records;
+function goalGroupsView(state) {
+ const list=goals(state), done=g=>!!state.achievedGoals?.[g[0]]||g[1]>=g[2];
+ return '<p>달성 '+list.filter(done).length+' / '+list.length+'개</p>'+[...new Set(list.map(g=>g[4]))].map(group=>{const entries=list.filter(g=>g[4]===group);return '<details class="goal-group"><summary>'+group+' · '+entries.filter(done).length+'/'+entries.length+'</summary>'+entries.map(g=>row(g[0]+' · '+fmt(g[3])+'점','<strong>'+(done(g)?'달성':fmt(g[1])+' / '+fmt(g[2]))+'</strong>')).join('')+'</details>';}).join('');
+}
+export function careerView(state) {
+ return heading('목표 달성')+goalGroupsView(state)+copy('최초 달성 시 운영점수에 반영됩니다.')+'<h3>지역 개방</h3>'+goalRows(state);
 }
 
+export function metricDetailView(state,key,population,metro,minute) {
+ if(key==='cash')return '<h3>최근 거래</h3><div class="ledger">'+((state.ledger??[]).length?state.ledger.map(e=>row(escapeHtml(e.label),bankable(e.amount))).join(''):copy('아직 거래가 없습니다.'))+'</div>';
+ if(key==='net')return '<h3>노선별 최근 1시간 손익</h3>'+(!state.lines.length?copy('운행 노선이 없습니다.'):state.lines.map(line=>{
+ const entries=Object.entries(state.last?.services??{}).filter(([k])=>k.startsWith(line.id+':'));
+ const net=entries.reduce((s,[,v])=>s+(v.revenue??0)-(v.cost??0),0);
+ return row('<i class="line-dot" style="--route:'+line.color+'"></i> '+escapeHtml(line.name),entries.length?bankable(net):'운행 기록 없음');
+ }).join(''));
+ if(key==='score'){const score=scoreCard(state);return '<h3>목표 달성</h3>'+row('목표 보상',fmt(score.goalPoints)+'점')+row('전날 분담률 보너스',fmt(score.sharePoints)+'점')+goalGroupsView(state);}
+ if(key==='share'){const m=modeShare(state,population,metro,minute),total=m.metro+m.bus+m.ferry;return '<h3>오늘 교통수단별 수송 분담률</h3>'+row('도시 인구',fmt(population)+'명')+[['지하철',m.metro],['버스 (추정)',m.bus],['페리 (추정)',m.ferry]].map(([label,n])=>row(label,'<strong>'+fmt(n)+'명 · '+percent(total?n/total:0)+'</strong>')).join('')+copy('수송 인원은 오늘 누적 이용 건수이며 고유 인구수가 아닙니다. 버스·페리는 게임 내 추정치입니다.');}
+ return '';
+}
+export function crowdingPolicyView(state,scope='facility') {
+ const name=scope==='metric'?'metric-max-crowding':'max-crowding';
+ const cap=state.maxCrowding??(state.allowOvercapacity?200:100);
+ return '<section class="compact-maint-group crowding-policy"><h3>수송 정책 관리 · 최대 혼잡도 설정</h3><div class="crowding-cap-buttons" role="group" aria-label="최대 허용 혼잡도">'+[100,125,150,175,200].map(n=>'<label><input type="radio" name="'+name+'" value="'+n+'"'+checked(n===cap)+disabled(state.gameOver)+'><span>'+n+'%</span></label>').join('')+'</div><small>열차 정원 대비 최대 탑승 허용 비율입니다. 실제 과밀도에 따라 만족도·내구도 감소 및 민원 증가</small></section>';
+}
 export function maintenanceView(state) {
   const daily = upkeep(state);
   const group = (title,keys) => '<section class="compact-maint-group"><h3>'+title+'</h3><fieldset class="maintenance-form"><legend class="visually-hidden">'+title+'</legend><div class="choice-list">' +
@@ -602,8 +610,10 @@ export function maintenanceView(state) {
     group('편의시설 관리',['elevators','escalators','accessible','shops','conveniences'])+
     group('청소 관리',['stationCleaning','trainCleaning'])+
     group('정비 관리',['inspections','trainInspections'])+
-    '<p class="compact-maint-note">점검 시 해당 장애 위험 −'+Math.round((1-inspectionRiskFactor)*100)+'%</p>'+
-    '<section class="compact-maint-group"><h3>수송 정책 관리</h3><div class="choice-list compact-policy"><label><input type="checkbox" name="overcapacity"'+checked(Boolean(state.allowOvercapacity))+(state.gameOver ? ' disabled' : '')+'><span>정원 초과 탑승 허용<small>최대 200% · 대기 감소 · 과밀 민원 증가</small></span></label></div></section>'+
+    '<p class="compact-maint-note">점검 시 마모 −30% · 해당 장애 위험 −'+Math.round((1-inspectionRiskFactor)*100)+'%</p>'+
+    crowdingPolicyView(state,'facility')+
+
+
     '<p class="compact-maint-note">설정 즉시 적용 · 관리비 자정 정산 · 비용은 역 수에 비례</p></div>';
 }
 
@@ -620,23 +630,37 @@ export function financeView(state,forecast) {
     button('시설 관리 열기','go-tab','maintenance','secondary') + '<div id="finance-results">' + financeResults(state,forecast) + '</div>';
 }
 
-export function nightReportView(report, next, hour) {
+export function nightReportView(report, next, hour, state) {
   const metric = (label,value,style = '') => '<div><dt>' + label + '</dt><dd class="' + style + '">' + value + '</dd></div>';
   const nextDay = next !== null && Math.floor(next/24) > Math.floor(hour/24);
   const nextTime = next === null ? '' : (nextDay ? '다음 날 ' : '') + String(next%24).padStart(2,'0') + ':00';
   const skip = nextTime ? '<button type="button" class="secondary" id="skip-night">다음 첫차로 건너뛰기 · ' + nextTime + '</button>' : '';
-  return '<header><h2>' + fmt(report.day) + '일차 운영 정산</h2><div class="night-actions">' + skip +
-    '<button type="button" class="secondary" id="open-night-inspection">야간 시설 점검</button></div></header><dl>' +
+  const plan=state?nightPlanView(state,next,skip):'';
+  const split=plan.indexOf('<section');
+  return '<header><h2>' + fmt(report.day) + '일차 운영 정산</h2></header>'+ (split>=0?plan.slice(0,split):'')+'<dl class="night-metrics">' +
     metric('승객',fmt(report.riders) + '명') +
     metric('만족도 변화',signed(report.satisfactionChange) + '점',signClass(report.satisfactionChange)) +
     metric('자금 변화',money(report.cashChange,true),signClass(report.cashChange)) +
     metric('운영 손익',money(report.profit,true),signClass(report.profit)) +
     metric('운임 수입',money(report.revenue)) + metric('운영비',money(report.cost)) +
     metric('시설 관리비',money(report.maintenanceCost ?? 0)) +
-    (report.inspectionCost ? metric('야간 점검비',money(report.inspectionCost)) : '') +
     metric('최고 혼잡도',report.peak === null ? '—' : percent(report.peak)) +
-    metric('운행 시간',fmt(report.operatingHours) + '시간') +
-    '</dl>' + (report.partial ? copy('업데이트 이후 집계된 실적입니다.') : '');
+    '</dl><p class="night-hours">운행 '+fmt(report.operatingHours)+'시간'+(report.inspectionCost?' · 야간 점검비 '+money(report.inspectionCost):'')+'</p>' + (split>=0?plan.slice(split):'') + (report.partial ? copy('업데이트 이후 집계된 실적입니다.') : '');
+}
+
+export function nightPlanView(state,next,skip='') {
+  const day=next===null?Math.floor(state.hours/24)+2:Math.floor(next/24)+1;
+  const offers=nightInspectionOffers(state,day);
+  const repairs=['train','line'].map(kind=>({key:'repair-'+kind,label:kind==='train'?'차량 수리':'선로 수리',assets:kind==='train'?state.fleet:state.lines,cost:repairQuotes(state,kind,'all',true).reduce((s,x)=>s+x.cost,0)}));
+  const inspections=[['stations','역사·선로'],['trains','차량'],['elevators','엘리베이터'],['escalators','에스컬레이터'],['conveniences','화장실']].map(([key,label])=>{const o=offers.find(x=>x.key===key);return {key:'inspect-'+key,label,cost:o&&!o.done?o.cost:0,done:o?.done,available:!!o};});
+  const items=[...repairs,...inspections],selected=state.nightPlan??[],available=items.filter(x=>x.cost>0);
+  const total=available.filter(x=>selected.includes(x.key)).reduce((s,x)=>s+x.cost,0);
+  const all=available.length>0&&available.every(x=>selected.includes(x.key));
+  const check=x=>'<input type="checkbox" data-night-plan="'+x.key+'"'+checked(selected.includes(x.key)&&x.cost>0)+disabled(!x.cost)+'>';
+  return '<div class="night-bottom night-top-actions"><button type="button" class="primary" id="apply-night-plan"'+disabled(!total||total>state.cash)+'>선택 정비 실행</button>'+skip+'</div><section class="night-repair compact-night"><div class="night-plan-head"><h3>야간 정비 계획</h3><button type="button" class="secondary" id="toggle-night-plan"'+disabled(!available.length)+'>'+(all?'전체 해제':'전체 선택')+'</button></div>'+
+    '<div class="night-repair-grid">'+repairs.map(x=>{const d=x.assets.length?x.assets.reduce((s,a)=>s+durability(a),0)/x.assets.length:100;return '<label class="night-plan-card"><span class="night-card-head">'+check(x)+'<strong>'+x.label+'</strong><small>20% 할인</small></span>'+durabilityBar({durability:d})+'<span class="night-card-cost">'+(x.cost?money(x.cost):'수리')+'</span></label>';}).join('')+'</div>'+
+    '<div class="night-inspect-grid">'+inspections.map(x=>'<label class="night-plan-card">'+check(x)+'<span><strong>'+x.label+'</strong><small>'+(x.done?'완료':x.available?money(x.cost):'대상 없음')+'</small></span></label>').join('')+'</div>'+
+    '<p>총 정비 비용 <strong>'+money(total)+'</strong></p></section>';
 }
 
 export function nightInspectionView(state,day) {

@@ -1,12 +1,12 @@
 import { createCamera } from './camera.mjs?v=28';
 import { worldBounds, cityBounds, regionBounds, worldCenters } from './world.mjs?v=26';
-import { stationLots, lotArt } from './amenities.mjs?v=37';
+import { stationLots, lotArt } from './amenities.mjs?v=58';
 import { districtOf, drawDistrict } from './districts.mjs?v=34';
-import { affectedTargets } from './response.mjs?v=37';
-import { passengerMotion } from './platforms.mjs?v=37';
-import { railwayMotion, trackPoint } from './motion.mjs?v=37';
-import { riverAt, coastAt, offshoreIsland, siteVisible } from './city.mjs?v=37';
-import { areas, kinds, serviceInfo, lineSegments, occupancyBand, routePath, hourLength, simulateHour } from './model.mjs?v=37';
+import { affectedTargets } from './response.mjs?v=58';
+import { passengerMotion } from './platforms.mjs?v=58';
+import { railwayMotion, trackPoint } from './motion.mjs?v=58';
+import { riverAt, coastAt, offshoreIslands, crossRiverAt, siteVisible } from './city.mjs?v=58';
+import { areas, kinds, serviceInfo, lineSegments, occupancyBand, routePath, hourLength, simulateHour } from './model.mjs?v=58';
 
 const map = document.getElementById('map');
 const terrain = document.getElementById('terrain');
@@ -91,6 +91,7 @@ function drawTerrain() {
   }
   for (const district of ['west','core','east']) {
     const water=state.city.map[district].water;
+    if(!water.width)continue;
     road(ctx,sample(top,bottom,Math.max(4,spacing/2)).map(y=>p(riverAt(state.city,district,y),y)));
     ctx.lineWidth=(water.width+1)*scale;
     ctx.strokeStyle='#f4f8ee';ctx.stroke();
@@ -99,6 +100,7 @@ function drawTerrain() {
     ctx.lineWidth=Math.max(.6,scale*.2);
     ctx.strokeStyle='#c4e4e9';ctx.stroke();
   }
+  if(state.city.crossRiver){const r=state.city.crossRiver;road(ctx,sample(left,right,Math.max(2,spacing/3)).map(x=>p(x,crossRiverAt(state.city,x))));ctx.lineWidth=r.width*scale;ctx.strokeStyle='#a2cfd8';ctx.stroke();}
   if (state.city.coast) {
     const shore = sample(left,right,Math.max(2,spacing/3)).map(x=>p(x,Math.min(visible.bottom+15,coastAt(state.city,x))));
     road(ctx,[...shore,p(right,visible.bottom+16),p(left,visible.bottom+16)]);
@@ -112,7 +114,7 @@ function drawTerrain() {
     ctx.fillStyle='#36697a';
     ctx.font='700 12px system-ui, sans-serif';
     ctx.fillText('바다',...p(218,109));
-    const island = offshoreIsland(state.city);
+    for(const island of offshoreIslands(state.city)) {
     const [islandX,islandY] = p(island.x,island.y);
     ctx.beginPath();
     ctx.ellipse(islandX,islandY,island.rx*scale,island.ry*scale,0,0,2*Math.PI);
@@ -125,7 +127,9 @@ function drawTerrain() {
     ctx.textAlign='center';
     ctx.fillText(island.name,islandX,islandY-island.ry*scale*.70);
     ctx.textAlign='start';
+    }
   }
+  if(state.city.lake){const l=state.city.lake;const [x,y]=p(l.x,l.y);ctx.beginPath();ctx.ellipse(x,y,l.rx*scale,l.ry*scale,0,0,2*Math.PI);ctx.fillStyle='#a2cfd8';ctx.fill();ctx.strokeStyle='#ecf4e3';ctx.lineWidth=2;ctx.stroke();}
   for(const key of Object.keys(worldCenters)) {
     const bounds=regionBounds(key);
     const [x,y]=p(bounds.left,bounds.top);
@@ -140,7 +144,7 @@ function drawTerrain() {
     ctx.font='700 12px system-ui, sans-serif';
     ctx.textAlign='center';
     ctx.fillStyle=locked?'#61736a':'#52695b';
-    ctx.fillText(areas[key].name + (locked ? ' · 개방 전' : ''),cx,cy);
+    ctx.fillText(areas[key].name + (locked ? ' · '+areas[key].unlockDay+'일차 이후' : ''),cx,cy);
   }
 }
 function point(index) {
@@ -282,7 +286,7 @@ export function setMap(nextState, stops, congestionLines) {
     .filter(service => service.active);
   motion.configure(nextState,runningServices);
   flows = simulateHour(nextState);
-  passengers.configure(flows,runningServices,affectedTargets(nextState,'station'),nextState.allowOvercapacity ? 2 : 1);
+  passengers.configure(flows,runningServices,affectedTargets(nextState,'station'),[100,125,150,175,200].includes(nextState.maxCrowding) ? nextState.maxCrowding/100 : nextState.allowOvercapacity ? 2 : 1);
 }
 
 function building(x,y,w,h,kind,index) {

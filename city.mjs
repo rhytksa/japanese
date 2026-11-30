@@ -1,6 +1,6 @@
-import { facilityKeys } from './amenities.mjs?v=37';
+import { facilityKeys } from './amenities.mjs?v=58';
 import { riverRegion, worldRegion } from './world.mjs?v=26';
-import { reportMajor, majorCooldown } from './response.mjs?v=37';
+import { reportMajor, majorCooldown } from './response.mjs?v=58';
 const offsets = { west:0, core:100, east:200 };
 const kinds = ['west','core','east'];
 const plotLayout = [[22,34],[72,35],[26,59],[71,64],[43,13],[45,86]];
@@ -28,18 +28,20 @@ function generator(seed) {
   };
 }
 
-export function makeCity(base, seed = null) {
+export const terrainTypes = ['하천','해안','군도','산악','평야','호수'];
+export function makeCity(base, seed = null, requestedTerrain = 'random') {
   const random = generator(seed ?? 20261124);
   const integer = (minimum,maximum) => Math.floor(random() * (maximum - minimum + 1)) + minimum;
   const legacy = seed === null;
+  const terrain = legacy ? '기존 지도' : terrainTypes.includes(requestedTerrain) ? requestedTerrain : terrainTypes[integer(0,terrainTypes.length-1)];
   const map = {};
   const plots = [];
   for (const area of kinds) {
     const offset = offsets[area];
     map[area] = {
-      water:{ x:offset + (legacy ? {west:40,core:57,east:89}[area] : integer(41,62)),
-        wave:legacy ? 6 : integer(5,13), phase:legacy ? .45 : random() * Math.PI * 2, width:legacy ? 4.8 : integer(4,7) },
-      hill:{ x:offset + integer(27,74), y:integer(8,22), rx:integer(12,20), ry:integer(8,15) },
+      water:{ x:offset + (legacy ? {west:40,core:57,east:89}[area] : integer(23,77)),
+        wave:legacy ? 6 : integer(terrain==='하천'?9:3,terrain==='하천'?20:12), phase:legacy ? .45 : random() * Math.PI * 2, width:legacy ? 4.8 : terrain==='평야'||terrain==='산악' ? integer(1,3) : integer(4,terrain==='하천'?12:8) },
+      hill:{ x:offset + integer(27,74), y:integer(8,22), rx:terrain==='산악'?integer(20,33):terrain==='평야'?integer(3,7):integer(9,22), ry:terrain==='산악'?integer(17,28):terrain==='평야'?integer(3,6):integer(7,17) },
       base:legacy ? {west:13500,core:28000,east:16300}[area] : integer(16,32) * 1000
     };
     for (const [index,[x,y]] of plotLayout.entries()) {
@@ -47,24 +49,65 @@ export function makeCity(base, seed = null) {
     }
   }
   const sites = base.filter(place => kinds.includes(place.area)).map(place => legacy ? { ...place } : ({
-    ...place, x:place.x + integer(-4,4), y:place.y + integer(-5,5),
+    ...place, x:Math.max(offsets[place.area]+8,Math.min(offsets[place.area]+92,place.x + integer(-17,17))), y:Math.max(7,Math.min(93,place.y + integer(-16,16))),
     demand:Math.round(place.demand * integer(88,115) / 100)
   }));
-  const city = { seed, map, sites, plots, coast:legacy ? null : { offset:integer(-5,5), wave:integer(2,5), phase:random()*Math.PI*2 } };
+  const city = { seed, terrain, map, sites, plots, coast:legacy ? null : { offset:integer(-12,18), wave:integer(3,11), phase:random()*Math.PI*2, edge:integer(145,215), depth:terrain==='군도'?integer(152,175):terrain==='해안'?integer(165,192):integer(190,230), drop:terrain==='평야'||terrain==='산악'?integer(35,65):integer(80,115), islandX:integer(205,280), islandGap:integer(35,65), islandRx:integer(15,28), islandRy:integer(13,24) } };
   for (const point of [...plots,...(legacy ? [] : sites)]) {
     const river = riverAt(city,point.area,point.y);
-    const margin = map[point.area].water.width/2 + 3.1;
+    const margin = map[point.area].water.width ? map[point.area].water.width/2 + 3.1 : 0;
     const delta = point.x-river;
     if (Math.abs(delta) < margin) point.x = Math.round(river + (delta < 0 ? -margin : margin));
   }
+  if(!legacy){
+    const inland=['평야','산악','호수','하천'].includes(terrain);
+    if(inland) city.coast=null;
+    if(city.coast) city.coast.mirror=random()<.5;
+    if(terrain==='하천') city.crossRiver={y:integer(35,65),wave:integer(12,25),phase:random()*6.28,width:integer(8,15)};
+    if(terrain==='평야'&&random()<.5) city.crossRiver={y:integer(15,80),wave:integer(3,8),phase:random()*6.28,width:3};
+    for(const area of kinds) if(terrain==='하천'||terrain==='평야'||terrain==='호수'||(terrain==='산악'&&area!=='core')||(terrain==='해안'&&area!=='core')) map[area].water.width=0;
+  }
+  if (!legacy && terrain==='호수') city.lake={x:integer(135,165),y:integer(35,65),rx:integer(11,18),ry:integer(10,17)};
+  if (!legacy && terrain==='군도') city.extraIslands=[{x:integer(205,225),gap:integer(28,38),rx:11,ry:10,name:'해솔섬'},{x:integer(275,295),gap:integer(75,90),rx:13,ry:11,name:'별섬'}];
   const expanded = extendCity(city,base);
   if (!legacy) {
     for (const point of [...expanded.sites,...expanded.plots]) {
       const port = ['항구','물류항'].includes(point.name);
       if (point.area === 'south' && point.y > 132) point.x = Math.min(point.x,164);
-      if (port) point.y = Math.floor(coastAt(expanded,point.x))-3;
+      if (port && expanded.coast) point.y = Math.max(point.area==='south'?105:5,Math.min(point.area==='south'?195:95,Math.floor(coastAt(expanded,point.x))-3));
       else point.y = Math.min(point.y,Math.floor(coastAt(expanded,point.x))-5);
     }
+  }
+  if (!legacy) {
+    const placed=[];
+    for (const site of expanded.sites) {
+      const original={x:site.x,y:site.y};
+      const minX=site.area==='west'?5:site.area==='east'?205:105;
+      const maxX=minX+90;
+      const minY=site.area==='north'?-95:site.area==='south'?105:5;
+      const maxY=minY+90;
+      for(let tries=0;tries<60;tries++){
+        const bank=riverAt(expanded,riverRegion(site.x),site.y);
+        const valid=site.x>=minX&&site.x<=maxX&&site.y>=minY&&site.y<=maxY&&!isSea(expanded,site)&&Math.abs(site.x-bank)>expanded.map[riverRegion(site.x)].water.width/2+2&&placed.every(p=>Math.hypot(p.x-site.x,p.y-site.y)>10);
+        if(valid)break;
+        site.x=Math.max(minX,Math.min(maxX,original.x+integer(-26,26)));
+        site.y=Math.max(minY,Math.min(maxY,original.y+integer(-24,24),Math.floor(coastAt(expanded,site.x))-4));
+      }
+      const valid=(x,y)=>!isSea(expanded,{x,y})&&Math.abs(x-riverAt(expanded,riverRegion(x),y))>expanded.map[riverRegion(x)].water.width/2+2&&placed.every(p=>Math.hypot(p.x-x,p.y-y)>8);
+      if(!valid(site.x,site.y)) {
+        let found=false;
+        for(let y=minY;y<=maxY&&!found;y+=3)for(let x=minX;x<=maxX;x+=3)if(valid(x,y)){site.x=x;site.y=y;found=true;break;}
+      }
+      placed.push(site);
+    }
+  }
+  if (!legacy) for(const plot of expanded.plots){
+    if(!isSea(expanded,plot))continue;
+    const low=plot.area==='south'?105:plot.area==='north'?-95:5;
+    const high=low+90;
+    const left=plot.area==='west'?5:plot.area==='east'?205:105;
+    let found=false;
+    for(let y=low;y<=high&&!found;y+=5)for(let x=left;x<=left+90;x+=5)if(!isSea(expanded,{x,y})){plot.x=x;plot.y=y;found=true;break;}
   }
   return expanded;
 }
@@ -87,9 +130,9 @@ export function extendCity(city,base) {
   }
   const expanded = { ...city,map,plots,sites:[...city.sites] };
   for (const place of base.slice(city.sites.length)) {
-    const y=place.y+integer(-4,4);
+    const y=place.y+integer(-13,13);
     const bank=riverAt(expanded,'core',y);
-    const x=place.x+integer(-4,4);
+    const x=Math.max(108,Math.min(192,place.x+integer(-15,15)));
     const offset=x-bank;
     expanded.sites.push({ ...place,y,x:Math.abs(offset)<6 ? Math.round(bank+(offset<0?-6:6)) : x });
   }
@@ -98,21 +141,27 @@ export function extendCity(city,base) {
 
 export function coastAt(city,x) {
   if (!city.coast) return Infinity;
-  const slope = Math.max(0,Math.min(1,(x-166)/20));
-  const depth = 195-107*slope+Math.max(0,-x)*1.4;
+  if(city.coast.mirror)x=300-x;
+  const slope = Math.max(0,Math.min(1,(x-(city.coast.edge??166))/20));
+  const depth = (city.coast.depth??195)-(city.coast.drop??107)*slope+Math.max(0,-x)*1.4;
   return depth+city.coast.offset+Math.sin(x/13+city.coast.phase)*city.coast.wave;
 }
 
 export function offshoreIsland(city) {
   if (!city.coast) return null;
-  const x = 220+Math.round(city.coast.offset);
-  return { x,y:Math.round(coastAt(city,x))+52,rx:23,ry:18,name:'솔섬' };
+  const rawX = city.coast.islandX ?? 220+Math.round(city.coast.offset);
+  const x=city.coast.mirror?300-rawX:rawX;
+  return { x,y:Math.round(coastAt(city,x))+(city.coast.islandGap??52),rx:city.coast.islandRx??23,ry:city.coast.islandRy??18,name:'솔섬' };
 }
 
+export function offshoreIslands(city) { const main=offshoreIsland(city); return main?[main,...(city.extraIslands??[]).map(i=>{const x=city.coast.mirror?300-i.x:i.x;return {...i,x,y:coastAt(city,x)+i.gap};})]:[]; }
+
+export const crossRiverAt=(city,x)=>city.crossRiver.y+Math.sin(x/36+city.crossRiver.phase)*city.crossRiver.wave;
 export function isSea(city,point) {
+  if(city.crossRiver&&Math.abs(point.y-crossRiverAt(city,point.x))<city.crossRiver.width/2)return true;
+  if (city.lake && ((point.x-city.lake.x)/city.lake.rx)**2+((point.y-city.lake.y)/city.lake.ry)**2<=1) return true;
   if (point.y<coastAt(city,point.x)) return false;
-  const island = offshoreIsland(city);
-  return !island || ((point.x-island.x)/island.rx)**2+((point.y-island.y)/island.ry)**2>1;
+  return !offshoreIslands(city).some(island=>((point.x-island.x)/island.rx)**2+((point.y-island.y)/island.ry)**2<=1);
 }
 
 export function riverAt(city, area, y) {
@@ -159,6 +208,7 @@ const peripheralWaves = [
   { day:10, population:2600, sites:[17,23,28,33] }
 ];
 const stationGrowthSlowdown = 7;
+const siteGrowthMultiplier=(state,point)=>Math.min(2,(point.area==='core'?1:1.2)+.2*Math.max(0,...state.city.plots.filter(p=>distanceBetween(p,point)<=4.8).map(p=>state.urban[p.id]?.level??0)));
 const laterSites = new Set(peripheralWaves.flatMap(wave=>wave.sites));
 const publicNames = {
   4:'서시장',6:'대학교',11:'항',13:'서부업무지구',14:'가람시장',
@@ -180,8 +230,7 @@ export function revealCitySites(state) {
   state.revealedSites ??= [];
   const day = Math.floor(state.hours/24)+1;
   const growth = cityPopulation(state)-state.initialPopulation;
-  const newlyVisible = peripheralWaves.filter(wave=>day-1>=(wave.day-1)*stationGrowthSlowdown && growth>=wave.population*stationGrowthSlowdown)
-    .flatMap(wave=>wave.sites).filter(id=>state.unlocked.includes(state.city.sites[id].area) && !state.revealedSites.includes(id));
+  const newlyVisible = peripheralWaves.flatMap(wave=>wave.sites.filter(id=>{const point=state.city.sites[id],factor=siteGrowthMultiplier(state,point);return day-1>=(wave.day-1)*stationGrowthSlowdown/factor && growth>=wave.population*stationGrowthSlowdown/factor;})).filter(id=>state.unlocked.includes(state.city.sites[id].area) && !state.revealedSites.includes(id));
   state.revealedSites.push(...newlyVisible);
   return newlyVisible.filter(id=>!state.stations[id]);
 }
@@ -210,7 +259,13 @@ const frontierOrigins = [
   {area:'north',name:'북부',x:148,y:-122,dx:0,dy:-42},
   {area:'east',name:'동부',x:319,y:42,dx:42,dy:0},
   {area:'west',name:'서부',x:-19,y:55,dx:-42,dy:0},
-  {area:'south',name:'남서부',x:-37,y:212,dx:-42,dy:42}
+  {area:'south',name:'남부',x:150,y:218,dx:0,dy:42}
+];
+const diagonalOrigins=[
+ {key:'nw',area:'west',requires:['west','north'],name:'서북부',x:56,y:-45,dx:-32,dy:-32},
+ {key:'ne',area:'east',requires:['east','north'],name:'동북부',x:245,y:-45,dx:32,dy:-32},
+ {key:'sw',area:'west',requires:['west','south'],name:'서남부',x:56,y:145,dx:-32,dy:32},
+ {key:'se',area:'east',requires:['east','south'],name:'동남부',x:245,y:145,dx:32,dy:32}
 ];
 const frontierTypes = [
   {district:'home',type:'home',zone:'주거지',name:'신도시',demand:87},
@@ -223,14 +278,14 @@ export function outskirtsProgress(state) {
   const previous = state.city.sites.reduce((tier,site)=>Math.max(tier,site.frontier ?? 0),0);
   const population = cityPopulation(state);
   const baseline = (state.populationAreas ?? state.unlocked).reduce((sum,area)=>sum+state.city.map[area].base,0);
-  const threshold = (100+previous*1600)*stationGrowthSlowdown;
+  const threshold = (100+previous*1600)*stationGrowthSlowdown/(previous===0?1:1.2);
   return { previous, remaining:Math.max(0,threshold-(population-baseline)) };
 }
 
 function addFrontierSites(city,tier,origins) {
   const random = generator((city.seed ?? 20261124) ^ Math.imul(tier,0x913afe3));
   const prefix = city.name.length>1 ? city.name.replace(/시$/,'') : city.name;
-  return origins.map((origin,index)=>{
+  return origins.flatMap((origin,index)=>{
     const type = origin.island
       ? {district:origin.port ? 'port' : 'tourist',type:origin.port ? 'hub' : 'leisure',zone:origin.port ? '항구' : '관광지구',demand:96}
       : frontierTypes[(index+Math.floor((tier-1)/2))%frontierTypes.length];
@@ -241,13 +296,17 @@ function addFrontierSites(city,tier,origins) {
       if (Math.abs(x-bank)<5) x = Math.round(bank+(x<bank ? -5 : 5));
       y = Math.min(y,Math.floor(coastAt(city,x))-8);
     }
+    if(!origin.island){
+      const valid=(a,b)=>!isSea(city,{x:a,y:b})&&(!city.map[riverRegion(a)].water.width||Math.abs(a-riverAt(city,riverRegion(a),b))>city.map[riverRegion(a)].water.width/2+2)&&city.sites.every(p=>Math.hypot(p.x-a,p.y-b)>9);
+      if(!valid(x,y)){let found=false;for(let radius=5;radius<=30&&!found;radius+=5)for(let j=0;j<16;j++){const a=origin.x+Math.cos(j*Math.PI/8)*radius,b=origin.y+Math.sin(j*Math.PI/8)*radius;if(valid(a,b)){x=a;y=b;found=true;break;}}if(!found)return [];}
+    }
     const id = city.sites.length;
     const name = origin.island ? prefix+' '+origin.name : prefix+' '+origin.name+' '+tier+'지구 '+type.name;
     city.sites.push({ ...type,name,x,y,area:origin.area,frontier:tier,
       island:Boolean(origin.island),frontierKey:origin.key ?? origin.area,cost:440+Math.min(260,12*(tier-1)) });
-    city.plots.push({ id:'frontier-'+tier+'-'+(origin.key ?? origin.area),area:origin.area,
+    city.plots.push({ id:'frontier-'+tier+'-'+(origin.key ?? origin.area)+'-'+id,area:origin.area,
       x:x+(origin.island ? -1 : 9),y:y-9,name:origin.name+(origin.island ? '' : ' '+tier+'지구')+' 개발 부지' });
-    return id;
+    return [id];
   });
 }
 
@@ -273,17 +332,34 @@ function islandOrigin(island,tier) {
 }
 
 export function expandOutskirts(state) {
-  const { city } = state;
-  const { previous,remaining } = outskirtsProgress(state);
-  if (remaining) return [];
-  const tier = previous+1;
-  const distance = Math.max(0,tier-4);
-  const origins = [...(innerOrigins[previous] ?? frontierOrigins.map(origin=>({
-    ...origin,x:origin.x+distance*origin.dx,y:origin.y+distance*origin.dy
-  })))];
-  const island = offshoreIsland(city);
-  if (island && (tier===4 || tier===6)) origins.push(islandOrigin(island,tier));
-  return addFrontierSites(city,tier,origins);
+ const {city}=state, {previous,remaining}=outskirtsProgress(state),created=[];
+ const growth=cityPopulation(state)-(state.populationAreas??state.unlocked).reduce((sum,k)=>sum+city.map[k].base,0);
+ if(!remaining){
+  const tier=previous+1, distance=Math.max(0,tier-4);
+  const origins=[...(innerOrigins[previous]??frontierOrigins.map(o=>({...o,x:o.x+distance*o.dx,y:o.y+distance*o.dy})))];
+  const island=offshoreIsland(city);
+  if(island&&(tier===4||tier===6))origins.push(islandOrigin(island,tier));
+  created.push(...addFrontierSites(city,tier,origins));
+ }
+ for(const origin of diagonalOrigins){
+  if(!origin.requires.every(k=>state.unlocked.includes(k)))continue;
+  const count=city.sites.filter(s=>s.frontierKey===origin.key).length;
+  const point={...origin,x:origin.x+count*origin.dx,y:origin.y+count*origin.dy};
+  if(growth>=(1000+count*1600)*stationGrowthSlowdown/siteGrowthMultiplier(state,point))created.push(...addFrontierSites(city,Math.max(1,previous),[point]));
+ }
+ for(const plot of [...city.plots]){
+  const level=state.urban[plot.id]?.level??0;if(!level||!state.unlocked.includes(plot.area))continue;
+  const key='development-'+plot.id;
+  const count=city.sites.filter(s=>s.frontierKey===key).length;
+  if(count>=level)continue;
+  const progress=state.developmentStationProgress??={};
+  progress[key]=(progress[key]??0)+1+.2*level;
+  if(progress[key]<5)continue;
+  const angle=(count+1)*2.4;
+  const ids=addFrontierSites(city,Math.max(1,previous),[{key,area:plot.area,name:plot.name,x:plot.x+Math.cos(angle)*13,y:plot.y+Math.sin(angle)*13}]);
+  if(ids.length){progress[key]=0;created.push(...ids);}
+ }
+ return created;
 }
 
 export function growCity(state) {
@@ -341,7 +417,7 @@ export function quoteTrack(state,stops,mode,permit = true) {
       const hillArea = state.city.map[district].hill;
       const bank = point.x - riverAt(state.city,river,point.y);
       const side = bank >= 0 ? 1 : -1;
-      if (sea) riverSides.clear();
+      if (sea || !state.city.map[river].water.width) riverSides.clear();
       else {
         if (riverSides.has(river) && riverSides.get(river) !== side) crossing += 1;
         riverSides.set(river,side);
