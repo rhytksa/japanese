@@ -1,14 +1,14 @@
-import { durability, durabilityRisk, wearFactor } from './maintenance.mjs?v=49';
-import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=49';
-import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=49';
-import { activeFestival, planFestival } from './festival.mjs?v=49';
-import { recordFinancePressure, dailyStationRequest, expireStationRewards, recordMetricHistory } from './career.mjs?v=49';
-import { activeContract, normalizeContracts, expireContracts } from './contracts.mjs?v=49';
-import { startDay, recordOperatingHour, rollDay } from './daily.mjs?v=49';
-import { amenities, facilityKeys, facilitySatisfactionBonus } from './amenities.mjs?v=49';
-import { averageFare, currentFare, currentExpressFare, fareDemand, satisfactionDemand, migrateSatisfaction, adjustSatisfaction, initialSatisfaction, recordServiceQuality, severeCongestion } from './economy.mjs?v=49';
+import { durability, durabilityRisk, wearFactor } from './maintenance.mjs?v=54';
+import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=54';
+import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=54';
+import { activeFestival, planFestival } from './festival.mjs?v=54';
+import { recordFinancePressure, dailyStationRequest, expireStationRewards, recordMetricHistory } from './career.mjs?v=54';
+import { activeContract, normalizeContracts, expireContracts } from './contracts.mjs?v=54';
+import { startDay, recordOperatingHour, rollDay } from './daily.mjs?v=54';
+import { amenities, facilityKeys, facilitySatisfactionBonus } from './amenities.mjs?v=54';
+import { averageFare, currentFare, currentExpressFare, fareDemand, satisfactionDemand, migrateSatisfaction, adjustSatisfaction, initialSatisfaction, recordServiceQuality, severeCongestion } from './economy.mjs?v=54';
 import { districtTraffic } from './districts.mjs?v=34';
-import { makeCity, randomSeed, distanceBetween, cityDemand, cityPopulation, growCity, takeComplaint, extendCity, coastAt, nameCitySites, revealCitySites, expandOutskirts, fillOlderOutskirts } from './city.mjs?v=49';
+import { makeCity, randomSeed, distanceBetween, cityDemand, cityPopulation, growCity, takeComplaint, extendCity, coastAt, nameCitySites, revealCitySites, expandOutskirts, fillOlderOutskirts } from './city.mjs?v=54';
 
 const site = (name, zone, type, x, y, demand, cost, area = 'core') =>
   ({ name, zone, type, x, y, demand, cost, area });
