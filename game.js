@@ -1,6 +1,7 @@
-import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=37';
+import { repairQuotes } from './maintenance.mjs?v=49';
+import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=49';
 import { metricLabels, drawMetric } from './metrics.mjs?v=39';
-import { adjustSatisfaction } from './economy.mjs?v=37';
+import { adjustSatisfaction } from './economy.mjs?v=49';
 import { activeFestival } from './festival.mjs?v=19';
 import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=37';
 import { expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=37';
@@ -9,19 +10,19 @@ import { incidentResponse, responsePrices, applyResponse, affectedTargets } from
 import { dayReport } from './daily.mjs?v=33';
 import { gameAudio } from './audio.mjs?v=23';
 import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=37';
-import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=37';
+import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=49';
 import { districtOf } from './districts.mjs?v=34';
 import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=37';
 import {
   areas, vehicles, kinds, intervals, colors, hourLength, minuteLength, gameMinutesPerSecond,
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
   serviceKey, serviceInfo, unlockAreas, dailyForecast, advanceHour, roundMoney, stationName, potential, routePath, scheduledService, nextServiceHour, skipOffHours, usedTrainOffer
-} from './model.mjs?v=37';
-import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=43';
+} from './model.mjs?v=49';
+import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=49';
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=47';
+} from './views.mjs?v=49';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -491,7 +492,7 @@ function updateStats() {
   if (night) {
     const focused = document.activeElement?.id;
     const next = nextServiceHour(state);
-    $('night-report').innerHTML = nightReportView(report,next,state.hours);
+    $('night-report').innerHTML = nightReportView(report,next,state.hours,state);
     if (focused === 'skip-night' || focused === 'open-night-inspection') $(focused)?.focus({preventScroll:true});
     if (nightInspectionDialog.open) {
       $('night-inspection-options').innerHTML = nightInspectionView(state,inspectionDay(next));
@@ -910,6 +911,16 @@ function finishDraft() {
     (plan.newStations.length ? ' 역 '+plan.newStations.length+'곳도 건설했습니다.' : '') +
     (noise ? ' 소음 민원이 접수되었습니다.' : ''));
   return true;
+}
+function repairAssets(kind,id,night=false) {
+  if(state.gameOver)return false;
+  const quotes=repairQuotes(state,kind,id,night);
+  const cost=roundMoney(quotes.reduce((s,x)=>s+x.cost,0));
+  if(!cost||!transact((night?'야간 ':'')+(kind==='train'?'차량':'선로')+' 수리',-cost))return false;
+  for(const {asset} of quotes){asset.durability=100;asset.repairUntil=night?state.hours:state.hours+1;}
+  state.cost=roundMoney(state.cost+cost);
+  state.today.cost=roundMoney(state.today.cost+cost);
+  resetTraffic();toast('수리 완료 · '+money(cost));return true;
 }
 function buyTrain(cars) {
   const type = vehicles[cars];
@@ -1548,6 +1559,10 @@ rankingForm.addEventListener('submit',async event=>{
    const payload = {
   nickname,
   city: run.finalScore.city,
+   terrain: run.city.terrain ?? '기존 지도',
+   mapSeed: run.city.seed ?? null,
+   gameVersion:49,
+   fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
   cash: run.finalScore.cash,
@@ -1634,6 +1649,8 @@ const actions = {
   'build-station':buildStation,
   'build-on-lot':buildOnLot,
   'return-station':() => { tab='build'; selectedLot=null; return true; },
+  'repair-train':value=>repairAssets('train',value),
+  'repair-line':value=>repairAssets('line',value),
   'buy-train':value => buyTrain(Number(value)),
   'save-line':finishDraft,
   'start-draft-from-site':() => {
@@ -1839,6 +1856,10 @@ panel.addEventListener('input',event=>{
 });
 panel.addEventListener('change',event=>{
   const input = event.target;
+  if (input.name === 'max-crowding' && !state.gameOver) {
+    const cap=Number(input.value);if (![100,125,150,175,200].includes(cap)) return;
+    state.maxCrowding=cap;state.allowOvercapacity=cap>100;commit();return;
+  }
   if (input.name === 'overcapacity' && !state.gameOver) {
     state.allowOvercapacity = input.checked;
     commit();
@@ -1876,6 +1897,9 @@ incidentDialog.addEventListener('close',()=>{
   if (!incidentOpen.hidden && compactLayout.matches) incidentOpen.focus({preventScroll:true});
 });
 $('night-report').addEventListener('click',event => {
+  const repair=event.target.closest('[data-night-repair]')?.dataset.nightRepair;
+  if(repair && !$('night-log').hidden && !scheduledService(state)){if(repairAssets(repair,'all',true))commit();return;}
+
   if (event.target.closest('#open-night-inspection') && !$('night-log').hidden) {
     inspectionPausedRun = running ? state : null;
     $('night-inspection-options').innerHTML = nightInspectionView(state,inspectionDay(nextServiceHour(state)));
