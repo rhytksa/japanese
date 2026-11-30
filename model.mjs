@@ -1,14 +1,14 @@
-import { durability, durabilityRisk, wearFactor } from './maintenance.mjs?v=54';
-import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=54';
-import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=54';
-import { activeFestival, planFestival } from './festival.mjs?v=54';
-import { recordFinancePressure, dailyStationRequest, expireStationRewards, recordMetricHistory } from './career.mjs?v=54';
-import { activeContract, normalizeContracts, expireContracts } from './contracts.mjs?v=54';
-import { startDay, recordOperatingHour, rollDay } from './daily.mjs?v=54';
-import { amenities, facilityKeys, facilitySatisfactionBonus } from './amenities.mjs?v=54';
-import { averageFare, currentFare, currentExpressFare, fareDemand, satisfactionDemand, migrateSatisfaction, adjustSatisfaction, initialSatisfaction, recordServiceQuality, severeCongestion } from './economy.mjs?v=54';
+import { durability, durabilityRisk, wearFactor } from './maintenance.mjs?v=55';
+import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=55';
+import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=55';
+import { activeFestival, planFestival } from './festival.mjs?v=55';
+import { recordFinancePressure, dailyStationRequest, expireStationRewards, recordMetricHistory } from './career.mjs?v=55';
+import { activeContract, normalizeContracts, expireContracts } from './contracts.mjs?v=55';
+import { startDay, recordOperatingHour, rollDay } from './daily.mjs?v=55';
+import { amenities, facilityKeys, facilitySatisfactionBonus } from './amenities.mjs?v=55';
+import { averageFare, currentFare, currentExpressFare, fareDemand, satisfactionDemand, migrateSatisfaction, adjustSatisfaction, initialSatisfaction, recordServiceQuality, severeCongestion } from './economy.mjs?v=55';
 import { districtTraffic } from './districts.mjs?v=34';
-import { makeCity, randomSeed, distanceBetween, cityDemand, cityPopulation, growCity, takeComplaint, extendCity, coastAt, nameCitySites, revealCitySites, expandOutskirts, fillOlderOutskirts } from './city.mjs?v=54';
+import { makeCity, randomSeed, distanceBetween, cityDemand, cityPopulation, growCity, takeComplaint, extendCity, coastAt, nameCitySites, revealCitySites, expandOutskirts, fillOlderOutskirts } from './city.mjs?v=55';
 
 const site = (name, zone, type, x, y, demand, cost, area = 'core') =>
   ({ name, zone, type, x, y, demand, cost, area });
@@ -51,11 +51,11 @@ export const places = [
 ];
 
 export const areas = {
-  west: { name:'서부', unlockDay:5, desc:'누적 운임 900만 원 · 지하철역 4개', revenue:900, stations:4 },
-  core: { name:'도심' },
-  north: { name:'북부' },
-  south: { name:'남부' },
-  east: { name:'동부', unlockDay:8, desc:'누적 운임 2,000만 원 · 누적 환승 160명', revenue:2000, transfers:160 }
+ core:{name:'도심'},
+ south:{name:'남부',unlockDay:5,stations:4,riders:5000,desc:'역 4개 · 누적 승객 5,000명'},
+ west:{name:'서부',unlockDay:15,stations:7,riders:30000,desc:'역 7개 · 누적 승객 30,000명'},
+ east:{name:'동부',unlockDay:25,stations:10,transfers:1000,desc:'역 10개 · 누적 환승 1,000명'},
+ north:{name:'북부',unlockDay:35,stations:15,riders:100000,desc:'역 15개 · 누적 승객 100,000명'}
 };
 
 export const vehicles = {
@@ -97,7 +97,7 @@ export function awardTutorialProgress(state) {
   state.tutorialPoints = (state.tutorialPoints ?? 0)+advanced*tutorialReward;
 }
 
-const startingAreas = ['core','north','south'];
+const startingAreas = ['core'];
 const emptyHour = () => ({ revenue:0, cost:0, riders:0, transfers:0, waiting:0, load:0, services:{}, segments:{}, boardings:{}, alightings:{}, arrivals:{}, unserved:{} });
 export function newGame(seed = randomSeed(), name = '해온시', terrain='random') {
   const state = { version:3, fare:averageFare, satisfaction:initialSatisfaction, satisfactionRules:3, city:makeCity(places,seed,terrain), urban:{}, growth:{}, populationAreas:[...startingAreas], complaints:[], cash:startCash, hours:6, riders:0, transfers:0, waiting:0, revenue:0, cost:0,
@@ -123,7 +123,7 @@ export function migrate(saved) {
     saved.maintenance = saved.maintenance ? {trainInspections:Boolean(saved.maintenance.inspections),...saved.maintenance} : {...defaultMaintenance};
     saved.city = extendCity(saved.city,places);
     saved.city.name ??= '해온시';
-    saved.unlocked = [...new Set([...saved.unlocked,...startingAreas])];
+    saved.unlocked = [...new Set([...(saved.unlocked??[]),'core',...Object.keys(saved.stations).map(id=>saved.city.sites[id]?.area).filter(Boolean)])];
     saved.populationAreas ??= [...saved.unlocked];
     saved.fare = currentFare(saved);
     migrateSatisfaction(saved);
@@ -204,7 +204,7 @@ export function unlockAreas(state) {
   const day = Math.floor(state.hours/24)+1;
   for (const [key, area] of Object.entries(areas)) {
     if (state.unlocked.includes(key) || day < (area.unlockDay ?? 1) || state.revenue < (area.revenue ?? 0) ||
-      Object.keys(state.stations).length < (area.stations ?? 0) || state.transfers < (area.transfers ?? 0)) continue;
+      Object.keys(state.stations).length < (area.stations ?? 0) || state.transfers < (area.transfers ?? 0) || state.riders < (area.riders ?? 0)) continue;
     state.unlocked.push(key);
     unlocked.push(area.name);
   }
