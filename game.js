@@ -1,28 +1,28 @@
-import { repairQuotes } from './maintenance.mjs?v=54';
-import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=54';
-import { metricLabels, drawMetric } from './metrics.mjs?v=54';
-import { adjustSatisfaction } from './economy.mjs?v=54';
-import { activeFestival } from './festival.mjs?v=54';
-import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=54';
-import { recordGoals, expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=54';
-import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=54';
-import { incidentResponse, responsePrices, applyResponse, affectedTargets } from './response.mjs?v=54';
-import { dayReport } from './daily.mjs?v=54';
+import { repairQuotes } from './maintenance.mjs?v=55';
+import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=55';
+import { metricLabels, drawMetric } from './metrics.mjs?v=55';
+import { adjustSatisfaction } from './economy.mjs?v=55';
+import { activeFestival } from './festival.mjs?v=55';
+import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=55';
+import { recordGoals, expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=55';
+import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=55';
+import { incidentResponse, responsePrices, applyResponse, affectedTargets } from './response.mjs?v=55';
+import { dayReport } from './daily.mjs?v=55';
 import { gameAudio } from './audio.mjs?v=23';
-import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=54';
-import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=54';
+import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=55';
+import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=55';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=54';
+import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=55';
 import {
   areas, vehicles, kinds, intervals, colors, hourLength, minuteLength, gameMinutesPerSecond,
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
   serviceKey, serviceInfo, unlockAreas, dailyForecast, advanceHour, roundMoney, stationName, potential, routePath, scheduledService, nextServiceHour, skipOffHours, usedTrainOffer
-} from './model.mjs?v=54';
-import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=54';
+} from './model.mjs?v=55';
+import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=55';
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   satisfactionHistoryView, incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=54';
+} from './views.mjs?v=55';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -516,15 +516,12 @@ function renderPanel() {
     fleet:() => fleetView(state),
     maintenance:() => maintenanceView(state),
     finance:() => financeView(state,daily()),
-    career:() => careerView(state,rankings(),cityPopulation(state))
+    career:() => careerView(state)
   };
   panel.innerHTML = views[tab]();
   const service = panel.querySelector('[data-form="service"]');
   if (service && lineSelected()) servicePreview(lineSelected(),service);
-  if (tab === 'career') {
-    renderOnlineRanking();
-    if (!$('panel-sheet').hidden && onlineRanking.phase === 'idle') refreshOnlineRanking();
-  }
+
 }
 let incidentMarkup;
 let selectedIncidentId = null;
@@ -1330,29 +1327,12 @@ function togglePlacement(on) {
 $('zoom-out').addEventListener('click',()=>{camera.zoomBy(1/1.25);updateCamera();});
 $('zoom-in').addEventListener('click',()=>{camera.zoomBy(1.25);updateCamera();});
 $('zoom-fit').addEventListener('click',()=>{camera.fit();updateCamera();});
-let lastOutskirts;
-$('new-outskirts').addEventListener('click',()=>{
-  const sites = state.city.sites.filter(site=>site.frontier && state.unlocked.includes(site.area));
-  const tier = sites.at(-1)?.frontier;
-  if (!tier) {
-    const {remaining} = outskirtsProgress(state);
-    toast(remaining ? '외곽 개발까지 인구 '+fmt(remaining)+'명 증가가 필요합니다.' : '다음 날 새 외곽 지역이 지도에 생깁니다.');
-    return;
-  }
-  const wave = sites.filter(site=>site.frontier===tier);
-  const point = wave[(wave.indexOf(lastOutskirts)+1)%wave.length];
-  lastOutskirts = point;
-  camera.focusPoint(point);
-  updateCamera();
-  toast(point.name+' · '+(state.stations[state.city.sites.indexOf(point)] ? '건설된 역' : '신규 역 후보지'));
-});
-
 const onlineRankDialog = $('online-rank-dialog');
 let rankingRequest;
 
 function renderOnlineRanking() {
   const active = document.activeElement;
-  const containers = [$('online-rankings'),onlineRankDialog.open ? $('online-rank-content') : null];
+  const containers = [null,onlineRankDialog.open ? $('online-rank-content') : null];
   for (const [index,section] of containers.entries()) {
     if (!section) continue;
     const restoreFocus = Boolean(active?.dataset.action && section.contains(active));
@@ -1565,7 +1545,7 @@ rankingForm.addEventListener('submit',async event=>{
   city: run.finalScore.city,
    terrain: run.city.terrain ?? '기존 지도',
    mapSeed: run.city.seed ?? null,
-   gameVersion:54,
+   gameVersion:55,
    fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
