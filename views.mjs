@@ -572,6 +572,7 @@ export function maintenanceView(state) {
     facts('관리 대상',fmt(daily.stations)+'개 역','현재 일일 관리비',money(daily.cost)) +
     row('시설 관리 만족도 효과','<strong>'+signed(daily.quality)+'점/일</strong>') +
     copy('관리비는 건설된 역 수에 비례합니다. 체크하면 바로 적용됩니다.') +
+    '<h3>수송 정책</h3><div class="choice-list"><label><input type="checkbox" name="overcapacity"'+checked(Boolean(state.allowOvercapacity))+(state.gameOver ? ' disabled' : '')+'><span>정원 초과 탑승 허용 <small>최대 혼잡도 200% · 대기 승객 감소 · 과밀 민원 위험 증가</small></span></label></div>' +
     '<fieldset class="maintenance-form"><legend class="visually-hidden">관리 항목</legend><div class="choice-list">' +
     Object.entries(maintenance).map(([key,item]) =>
       '<label><input type="checkbox" name="maintenance" value="'+key+'"'+checked(state.maintenance?.[key])+(state.gameOver ? ' disabled' : '')+'>' +
