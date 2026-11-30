@@ -1,12 +1,12 @@
 import { createCamera } from './camera.mjs?v=28';
 import { worldBounds, cityBounds, regionBounds, worldCenters } from './world.mjs?v=26';
-import { stationLots, lotArt } from './amenities.mjs?v=54';
+import { stationLots, lotArt } from './amenities.mjs?v=55';
 import { districtOf, drawDistrict } from './districts.mjs?v=34';
-import { affectedTargets } from './response.mjs?v=54';
-import { passengerMotion } from './platforms.mjs?v=54';
-import { railwayMotion, trackPoint } from './motion.mjs?v=54';
-import { riverAt, coastAt, offshoreIslands, crossRiverAt, siteVisible } from './city.mjs?v=54';
-import { areas, kinds, serviceInfo, lineSegments, occupancyBand, routePath, hourLength, simulateHour } from './model.mjs?v=54';
+import { affectedTargets } from './response.mjs?v=55';
+import { passengerMotion } from './platforms.mjs?v=55';
+import { railwayMotion, trackPoint } from './motion.mjs?v=55';
+import { riverAt, coastAt, offshoreIslands, crossRiverAt, siteVisible } from './city.mjs?v=55';
+import { areas, kinds, serviceInfo, lineSegments, occupancyBand, routePath, hourLength, simulateHour } from './model.mjs?v=55';
 
 const map = document.getElementById('map');
 const terrain = document.getElementById('terrain');
@@ -144,7 +144,7 @@ function drawTerrain() {
     ctx.font='700 12px system-ui, sans-serif';
     ctx.textAlign='center';
     ctx.fillStyle=locked?'#61736a':'#52695b';
-    ctx.fillText(areas[key].name + (locked ? ' · 개방 전' : ''),cx,cy);
+    ctx.fillText(areas[key].name + (locked ? ' · '+areas[key].unlockDay+'일차 이후' : ''),cx,cy);
   }
 }
 function point(index) {
