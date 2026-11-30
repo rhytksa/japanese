@@ -638,7 +638,20 @@ export function nightReportView(report, next, hour, state) {
     (report.inspectionCost ? metric('야간 점검비',money(report.inspectionCost)) : '') +
     metric('최고 혼잡도',report.peak === null ? '—' : percent(report.peak)) +
     metric('운행 시간',fmt(report.operatingHours) + '시간') +
-    '</dl>' + (state ? '<section class="night-repair"><h3>야간 정비 · 수리비 20% 할인</h3>'+['train','line'].map(kind=>{const q=repairQuotes(state,kind,'all',true);return '<button type="button" class="secondary" data-night-repair="'+kind+'"'+disabled(!q.length||q.reduce((s,x)=>s+x.cost,0)>state.cash)+'>'+ (kind==='train'?'전체 차량':'전체 선로')+' 수리 · '+money(q.reduce((s,x)=>s+x.cost,0))+'</button>';}).join('')+'</section>' : '') + (report.partial ? copy('업데이트 이후 집계된 실적입니다.') : '');
+    '</dl>' + (state ? nightPlanView(state,next) : '') + (report.partial ? copy('업데이트 이후 집계된 실적입니다.') : '');
+}
+
+export function nightPlanView(state,next) {
+  const day=next===null?Math.floor(state.hours/24)+2:Math.floor(next/24)+1;
+  const items=['train','line'].map(kind=>({key:'repair-'+kind,label:kind==='train'?'전체 차량 수리':'전체 선로 수리',cost:repairQuotes(state,kind,'all',true).reduce((s,x)=>s+x.cost,0)}));
+  items.push(...nightInspectionOffers(state,day).filter(x=>!x.done).map(x=>({...x,key:'inspect-'+x.key})));
+  const selected=state.nightPlan??[];
+  const total=items.filter(x=>selected.includes(x.key)).reduce((s,x)=>s+x.cost,0);
+  const status=(assets,label)=>assets.length?copy(label+' 평균 '+fmt(assets.reduce((s,x)=>s+durability(x),0)/assets.length)+'% · 최저 '+fmt(Math.min(...assets.map(durability)))+'%'):'';
+  return '<section class="night-repair"><h3>야간 정비 계획 · 수리비 20% 할인</h3>'+status(state.fleet,'차량')+status(state.lines,'선로')+
+    '<div class="night-plan-list">'+items.map(x=>'<label><input type="checkbox" data-night-plan="'+x.key+'"'+checked(selected.includes(x.key)&&x.cost>0)+disabled(!x.cost)+'><span>'+x.label+'</span><b>'+money(x.cost)+'</b></label>').join('')+'</div>'+
+    '<p>총 정비 비용 <strong>'+money(total)+'</strong></p><button type="button" class="primary" id="apply-night-plan"'+disabled(!total||total>state.cash)+'>선택 정비 실행</button>'+
+    '<small>선택 사항은 기억됩니다. 정비 실행 후 첫차로 건너뛰세요.</small></section>';
 }
 
 export function nightInspectionView(state,day) {
