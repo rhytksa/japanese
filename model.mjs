@@ -403,7 +403,7 @@ export function startOperation(state,preferredLine) {
 
 export function scheduledService(state, time = state.hours) {
   return state.lines.some(line => Object.keys(kinds).some(kind =>
-    line.services[kind].enabled && serviceInfo(state,line,kind,time,true).active));
+    line.services[kind].enabled && inWindow(time%24,line.services[kind]) && (kind==='local'||expressReady(line)) && line.services[kind].trains.some(id=>state.fleet.some(t=>t.id===id))));
 }
 
 export function nextServiceHour(state) {
