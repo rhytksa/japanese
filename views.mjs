@@ -581,6 +581,11 @@ export function careerView(state) {
  return heading('목표 달성')+goalGroupsView(state)+copy('최초 달성 시 운영점수에 반영됩니다.')+'<h3>지역 개방</h3>'+goalRows(state);
 }
 
+export function crowdingPolicyView(state,scope='facility') {
+ const name=scope==='metric'?'metric-max-crowding':'max-crowding';
+ const cap=state.maxCrowding??(state.allowOvercapacity?200:100);
+ return '<section class="compact-maint-group crowding-policy"><h3>수송 정책 관리 · 최대 혼잡도 설정</h3><div class="crowding-cap-buttons" role="group" aria-label="최대 허용 혼잡도">'+[100,125,150,175,200].map(n=>'<label><input type="radio" name="'+name+'" value="'+n+'"'+checked(n===cap)+disabled(state.gameOver)+'><span>'+n+'%</span></label>').join('')+'</div><small>열차 정원 대비 최대 탑승 허용 비율입니다. 실제 과밀도에 따라 만족도·내구도 감소 및 민원 증가</small></section>';
+}
 export function maintenanceView(state) {
   const daily = upkeep(state);
   const group = (title,keys) => '<section class="compact-maint-group"><h3>'+title+'</h3><fieldset class="maintenance-form"><legend class="visually-hidden">'+title+'</legend><div class="choice-list">' +
@@ -595,7 +600,8 @@ export function maintenanceView(state) {
     group('청소 관리',['stationCleaning','trainCleaning'])+
     group('정비 관리',['inspections','trainInspections'])+
     '<p class="compact-maint-note">점검 시 마모 −30% · 해당 장애 위험 −'+Math.round((1-inspectionRiskFactor)*100)+'%</p>'+
-    '<section class="compact-maint-group"><h3>수송 정책 관리</h3><div class="crowding-cap-buttons">'+[100,125,150,175,200].map(n=>'<label><input type="radio" name="max-crowding" value="'+n+'"'+checked(n===(state.maxCrowding??(state.allowOvercapacity?200:100)))+(state.gameOver?' disabled':'')+'><span>'+n+'%</span></label>').join('')+'</div><small>실제 과밀도에 따라 만족도·내구도 감소 및 민원 증가</small></section>'+
+    crowdingPolicyView(state,'facility')+
+
 
     '<p class="compact-maint-note">설정 즉시 적용 · 관리비 자정 정산 · 비용은 역 수에 비례</p></div>';
 }
