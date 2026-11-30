@@ -65,7 +65,7 @@ export function adjustSatisfaction(state,delta,reason) {
 }
 
 export function severeCongestion({ load, waiting, riders }) {
-  return load >= .95 && waiting >= 8 && waiting >= (riders+waiting)*.1;
+  return load >= 1.5 || (load >= .95 && waiting >= 8 && waiting >= (riders+waiting)*.1);
 }
 
 export function fareExpectations(state) {
