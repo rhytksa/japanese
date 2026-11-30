@@ -1897,7 +1897,33 @@ for (const [id,direction] of [['incident-prev',-1],['incident-next',1]]) {
 incidentDialog.addEventListener('close',()=>{
   if (!incidentOpen.hidden && compactLayout.matches) incidentOpen.focus({preventScroll:true});
 });
+$('night-report').addEventListener('change',event=>{
+  const key=event.target.dataset.nightPlan;
+  if(!key||state.gameOver)return;
+  const selected=new Set(state.nightPlan??[]);
+  if(event.target.checked)selected.add(key);else selected.delete(key);
+  state.nightPlan=[...selected];save();updateStats();
+});
 $('night-report').addEventListener('click',event => {
+  if(event.target.closest('#apply-night-plan')&&!$('night-log').hidden&&!scheduledService(state)&&!state.gameOver){
+    const chosen=state.nightPlan??[];
+    const day=inspectionDay(nextServiceHour(state));
+    const offers=nightInspectionOffers(state,day).filter(x=>!x.done&&chosen.includes('inspect-'+x.key));
+    const repairs=['train','line'].filter(k=>chosen.includes('repair-'+k));
+    const total=roundMoney(offers.reduce((s,x)=>s+x.cost,0)+repairs.reduce((s,k)=>s+repairQuotes(state,k,'all',true).reduce((n,x)=>n+x.cost,0),0));
+    if(!total||state.cash<total){toast('정비 비용을 확인하세요.');return;}
+    for(const k of repairs)if(repairQuotes(state,k,'all',true).length)repairAssets(k,'all',true);
+    const cost=roundMoney(offers.reduce((s,x)=>s+x.cost,0));
+    if(cost&&transact('야간 예방 점검',-cost)){
+      recordNightInspection(state,offers,day);
+      state.cost=roundMoney(state.cost+cost);
+      state.today.cost=roundMoney(state.today.cost+cost);
+      state.today.inspectionCost=roundMoney((state.today.inspectionCost??0)+cost);
+      state.nightInspectionCost=roundMoney((state.nightInspectionCost??0)+cost);
+    }
+    commit();toast('선택 야간 정비 완료 · '+money(total));return;
+  }
+
   const repair=event.target.closest('[data-night-repair]')?.dataset.nightRepair;
   if(repair && !$('night-log').hidden && !scheduledService(state)){if(repairAssets(repair,'all',true))commit();return;}
 
