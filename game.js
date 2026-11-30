@@ -1,18 +1,18 @@
 import { repairQuotes } from './maintenance.mjs?v=49';
 import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=49';
-import { metricLabels, drawMetric } from './metrics.mjs?v=39';
+import { metricLabels, drawMetric } from './metrics.mjs?v=49';
 import { adjustSatisfaction } from './economy.mjs?v=49';
-import { activeFestival } from './festival.mjs?v=19';
-import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=37';
-import { expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=37';
-import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=37';
-import { incidentResponse, responsePrices, applyResponse, affectedTargets } from './response.mjs?v=37';
-import { dayReport } from './daily.mjs?v=33';
+import { activeFestival } from './festival.mjs?v=49';
+import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=49';
+import { expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=49';
+import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=49';
+import { incidentResponse, responsePrices, applyResponse, affectedTargets } from './response.mjs?v=49';
+import { dayReport } from './daily.mjs?v=49';
 import { gameAudio } from './audio.mjs?v=23';
-import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=37';
+import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=49';
 import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=49';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=37';
+import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=49';
 import {
   areas, vehicles, kinds, intervals, colors, hourLength, minuteLength, gameMinutesPerSecond,
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
@@ -40,7 +40,7 @@ function getKstInfo(ts = Date.now()) {
   return { todayISO: `${y}-${m}-${d}`, dayStart, weekStart, monthStart, yearStart, fmtDate };
 }
 
-async function fetchFirebaseRankings(period = 'day') {
+async function fetchFirebaseRankings(period = 'day', terrain='all') {
   const res = await fetch(`${FIREBASE_DB_URL}/rankings.json`, { cache: 'no-store' });
   if (!res.ok) throw new Error();
   const raw = await res.json();
@@ -49,7 +49,7 @@ async function fetchFirebaseRankings(period = 'day') {
   const startMap = { day: kst.dayStart, week: kst.weekStart, month: kst.monthStart, year: kst.yearStart };
   const start = startMap[period] ?? kst.dayStart;
   const filtered = list
-    .filter(item => (item.timestamp ?? 0) >= start)
+    .filter(item => (item.timestamp ?? 0) >= start && (terrain==='all'||(item.terrain??'기존 지도')===terrain))
     .sort((a, b) => b.score - a.score || (a.timestamp ?? 0) - (b.timestamp ?? 0));
   return {
     entries: filtered.slice(0, 30),
@@ -460,7 +460,7 @@ function inspectionDay(next) {
 }
 function updateStats() {
   updateClock();
-  $('map-title').textContent = state.city.name + ' 노선도';
+  $('map-title').textContent = state.city.name + ' 노선도'+(state.city.terrain?' · '+state.city.terrain:'');
   $('map').setAttribute('aria-label',state.city.name+' 지도. 드래그 또는 방향키로 이동합니다.');
   $('free-mode-label').hidden = !state.freeMode;
   setMetric('score',fmt(scoreCard(state).score),'점');
@@ -1372,7 +1372,7 @@ async function refreshOnlineRanking() {
     if (onlineRanking.history) {
       Object.assign(onlineRanking,{ entries:[], hasMore:false, phase:'ready' });
     } else {
-      const { entries, firstDate, lastDate, hasMore } = await fetchFirebaseRankings(onlineRanking.period);
+      const { entries, firstDate, lastDate, hasMore } = await fetchFirebaseRankings(onlineRanking.period,onlineRanking.terrain??'all');
       if (request.signal.aborted) return;
       Object.assign(onlineRanking,{ entries, firstDate, lastDate, hasMore, phase:'ready' });
     }
@@ -1385,6 +1385,7 @@ async function refreshOnlineRanking() {
 }
 
 const rankingActions = {
+  'rank-terrain':value=>{onlineRanking.terrain=value;onlineRanking.history=false;onlineRanking.page=1;refreshOnlineRanking();},
   'rank-period':value=>{
     if (onlineRanking.period === value && !onlineRanking.history) return;
     Object.assign(onlineRanking,{period:value,history:false,page:1});
@@ -2038,7 +2039,7 @@ $('reset-dialog').addEventListener('close',() => {
   if (onlineRankDialog.open) onlineRankDialog.close();
   if (finalDialog.open) finalDialog.close();
   closeStatusDetails();
-  state = newGame(undefined,$('city-name-input').value.trim() || '해온시');
+  state = newGame(undefined,$('city-name-input').value.trim() || '해온시',$('city-terrain-input').value);
   gameOverAnnounced = false;
   $('ranking-nickname').value = '';
   selected = 5;
