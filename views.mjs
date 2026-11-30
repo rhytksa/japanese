@@ -76,7 +76,7 @@ export function lotView(state,lot) {
   return heading('주변 시설 건설',group) + copy('선택한 시설은 이 역의 빈 부지에 자동 배치됩니다.') + button('연결 역 보기','return-station','','secondary full') + sections.join('');
 }
 
-export function stationContracts(state,id) {
+export function stationContracts(state,id,selections={}) {
   return Object.entries(contractProducts).map(([key,product]) => {
     const current = activeContract(state,id,key);
     const companies = contractCompanies(state,id,key);
@@ -93,12 +93,17 @@ export function stationContracts(state,id) {
       body = hint('이 역을 지하철 노선에 연결하면 역사 광고를 계약할 수 있습니다.');
     } else {
       const demand = potential(state,id);
-      body = copy('계약금을 한 번에 받습니다. 기간을 선택하여 계약을 체결하세요.') +
-        companies.map((sponsor,index) => '<div class="contract-offer-group"><strong class="contract-brand">'+escapeHtml(sponsor.name)+'</strong><div class="contract-duration-grid">'+
-          contractDays.map(days => {
-            const offer = contractOffer(state,id,key,index,days,demand);
-            return offer ? '<button type="button" class="secondary contract-duration" data-action="contract-duration" data-value="'+key+':'+index+':'+days+'"'+disabled(state.gameOver)+'><strong>'+days+'일</strong><b>+'+money(offer.value)+'</b><small>'+money(offer.value/days)+'/일</small></button>' : '';
-          }).join('')+'</div></div>').join('');
+      const choice = selections[key] ?? {};
+      const index = companies[choice.company] ? choice.company : 0;
+      const days = contractDays.includes(choice.days) ? choice.days : contractDays[0];
+      const sponsor = companies[index];
+      body = '<div class="contract-sponsors">'+(key==='naming' ? companies.map((item,i)=>
+        '<button type="button" class="secondary contract-sponsor" data-action="contract-company" data-value="'+key+':'+i+'" aria-pressed="'+(i===index)+'">'+escapeHtml(item.name)+'</button>').join('') : '<strong class="contract-brand">'+escapeHtml(sponsor.name)+'</strong>')+'</div>'+
+        '<div class="contract-duration-grid">'+contractDays.map(d=>{
+          const offer = contractOffer(state,id,key,index,d,demand);
+          return offer ? '<button type="button" class="secondary contract-duration" data-action="contract-duration" data-value="'+key+':'+index+':'+d+'" aria-pressed="'+(d===days)+'"'+disabled(state.gameOver)+'><strong>'+d+'일</strong><b>+'+money(offer.value)+'</b><small>'+money(offer.value/d)+'/일</small></button>' : '';
+        }).join('')+'</div>'+
+        '<form class="contract-form contract-inline-confirm" data-form="station-contract" data-product="'+key+'"><input type="hidden" name="offer" value="'+index+':'+days+'"><button type="submit" class="secondary full"'+disabled(state.gameOver)+'>'+ (key==='naming' ? escapeHtml(sponsor.name)+' · ' : '')+days+'일 '+(key==='ads'?'광고 ':'')+'계약 체결</button></form>';
 
     }
     return '<section class="contract-card"><h3>' + product.title + '</h3>' + copy(product.description) + body + '</section>';
@@ -118,7 +123,7 @@ function stationFacilityGrid(state,id) {
   button(used===lots.length?'주변 시설 가득 참':'주변 시설 배치','open-lots','','secondary full',used===lots.length||state.gameOver)+'</section>';
 }
 
-export function buildView(state,id,waiting=0) {
+export function buildView(state,id,waiting=0,selections={}) {
   const place = state.city.sites[id];
   const station = state.stations[id];
   const district = districtOf(id,place);
@@ -141,7 +146,7 @@ export function buildView(state,id,waiting=0) {
     '<h3>연결 노선' + (linked.length > 1 ? ' · 환승역' : '') + '</h3>' +
     '<div id="station-lines">' + stationLines(state,id,linked) + '</div>' + '<div class="station-route-actions">'+extension+proposed+'</div>' +
     stationFacilityGrid(state,id) +
-    '<div id="station-contracts">' + stationContracts(state,id) + '</div>' +
+    '<div id="station-contracts">' + stationContracts(state,id,selections) + '</div>' +
     (facilitySatisfactionRate(station) ? copy('주변 시설 효과 · 이 역을 최종 목적지로 이용한 승객 100명당 도시 만족도 +'+Number((facilitySatisfactionRate(station)*100).toFixed(3))+'점') : '');
 }
 
