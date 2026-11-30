@@ -59,6 +59,8 @@ export function makeCity(base, seed = null, requestedTerrain = 'random') {
     const delta = point.x-river;
     if (Math.abs(delta) < margin) point.x = Math.round(river + (delta < 0 ? -margin : margin));
   }
+  if (!legacy && terrain==='호수') city.lake={x:integer(135,165),y:integer(35,65),rx:integer(11,18),ry:integer(10,17)};
+  if (!legacy && terrain==='군도') city.extraIslands=[{x:integer(205,225),gap:integer(28,38),rx:11,ry:10,name:'해솔섬'},{x:integer(275,295),gap:integer(75,90),rx:13,ry:11,name:'별섬'}];
   const expanded = extendCity(city,base);
   if (!legacy) {
     for (const point of [...expanded.sites,...expanded.plots]) {
@@ -83,8 +85,21 @@ export function makeCity(base, seed = null, requestedTerrain = 'random') {
         site.x=Math.max(minX,Math.min(maxX,original.x+integer(-26,26)));
         site.y=Math.max(minY,Math.min(maxY,original.y+integer(-24,24),Math.floor(coastAt(expanded,site.x))-4));
       }
+      const valid=(x,y)=>!isSea(expanded,{x,y})&&Math.abs(x-riverAt(expanded,riverRegion(x),y))>expanded.map[riverRegion(x)].water.width/2+2&&placed.every(p=>Math.hypot(p.x-x,p.y-y)>8);
+      if(!valid(site.x,site.y)) {
+        let found=false;
+        for(let y=minY;y<=maxY&&!found;y+=3)for(let x=minX;x<=maxX;x+=3)if(valid(x,y)){site.x=x;site.y=y;found=true;break;}
+      }
       placed.push(site);
     }
+  }
+  if (!legacy) for(const plot of expanded.plots){
+    if(!isSea(expanded,plot))continue;
+    const low=plot.area==='south'?105:plot.area==='north'?-95:5;
+    const high=low+90;
+    const left=plot.area==='west'?5:plot.area==='east'?205:105;
+    let found=false;
+    for(let y=low;y<=high&&!found;y+=5)for(let x=left;x<=left+90;x+=5)if(!isSea(expanded,{x,y})){plot.x=x;plot.y=y;found=true;break;}
   }
   return expanded;
 }
@@ -129,10 +144,12 @@ export function offshoreIsland(city) {
   return { x,y:Math.round(coastAt(city,x))+(city.coast.islandGap??52),rx:city.coast.islandRx??23,ry:city.coast.islandRy??18,name:'솔섬' };
 }
 
+export function offshoreIslands(city) { const main=offshoreIsland(city); return main?[main,...(city.extraIslands??[]).map(i=>({...i,y:coastAt(city,i.x)+i.gap}))]:[]; }
+
 export function isSea(city,point) {
+  if (city.lake && ((point.x-city.lake.x)/city.lake.rx)**2+((point.y-city.lake.y)/city.lake.ry)**2<=1) return true;
   if (point.y<coastAt(city,point.x)) return false;
-  const island = offshoreIsland(city);
-  return !island || ((point.x-island.x)/island.rx)**2+((point.y-island.y)/island.ry)**2>1;
+  return !offshoreIslands(city).some(island=>((point.x-island.x)/island.rx)**2+((point.y-island.y)/island.ry)**2<=1);
 }
 
 export function riverAt(city, area, y) {
