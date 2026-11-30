@@ -223,6 +223,11 @@ export function extendableLines(state,id) {
   return state.lines.filter(line => !line.circular && !line.stops.includes(id));
 }
 
+export function lineHourlyNet(state,line) {
+  const entries=Object.entries(state.last?.services??{}).filter(([key])=>key.startsWith(line.id+':'));
+  return entries.length?'순익 '+money(entries.reduce((sum,[,s])=>sum+(s.revenue??0)-(s.cost??0),0),true)+'/h':'순익 —';
+}
+
 export function lineChoices(state,lines,action,currentLine) {
   return '<div class="line-list operating-lines" role="group" aria-label="' +
     (currentLine === undefined ? '연장 가능한 노선' : '운행 노선') + '">' + lines.map(line => {
@@ -232,7 +237,7 @@ export function lineChoices(state,lines,action,currentLine) {
       '"></i><strong class="line-name">' + escapeHtml(line.name) + '</strong><span class="line-tag">' +
       (line.circular ? '순환선' : '일반 노선') + ' · ' + line.stops.length + '역</span></span>' +
       '<small><span class="line-operations">' + lineOperations(state,line) + '</span> · ' +
-      '<span class="line-crowding">' + lineCrowdingBadge(state,line) + '</span></small></button>';
+      '<span class="line-crowding">' + lineCrowdingBadge(state,line) + '</span>'+(currentLine===undefined?'':' · <span class="line-net">'+lineHourlyNet(state,line)+'</span>')+'</small></button>';
   }).join('') + '</div>';
 }
 
