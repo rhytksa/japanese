@@ -1,4 +1,4 @@
-import { adjustSatisfaction } from './economy.mjs?v=37';
+import { adjustSatisfaction } from './economy.mjs?v=49';
 
 const measures = {
   track:{
