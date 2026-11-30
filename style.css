@@ -915,3 +915,20 @@ input[type="checkbox"] { accent-color: #14604f; width: 16px; height: 16px; margi
 .compact-maint .compact-policy { grid-template-columns:1fr; }
 .compact-maint-note { color:var(--muted); font-size:.65rem; line-height:1.2; margin:3px 0; }
 @media(max-width:360px) { .compact-maint .choice-list label { font-size:.68rem; } }
+
+/* Station facilities and contract cards */
+.station-route-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:6px 0;}
+.station-route-actions button:only-child {grid-column:1/-1;}
+.station-route-actions button {min-width:0;padding:7px 3px;font-size:.8rem;}
+.station-facilities h3 {display:flex;align-items:center;justify-content:space-between;}
+.station-facilities h3 small {font-size:.72rem;color:var(--muted);font-weight:500;}
+.station-facility-grid,.contract-duration-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;}
+.station-facility-slot,.contract-duration {min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;}
+.station-facility-slot {min-height:65px;font-size:.73rem;}
+.station-facility-slot small,.contract-duration small {font-size:.63rem;color:var(--muted);font-weight:500;}
+.station-facility-slot.occupied {background:#e7f0e6;}
+.station-facility-slot.empty {border-style:dashed;}
+.station-facility-total {font-size:.69rem;color:var(--muted);margin:5px 0;}
+.contract-offer-group {margin:5px 0 8px;}
+.contract-duration {font-size:.78rem;min-height:55px;}
+.contract-duration b {color:var(--green);font-size:.72rem;}
