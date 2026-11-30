@@ -1,3 +1,4 @@
+import { durability, durabilityRisk, wearFactor } from './maintenance.mjs?v=49';
 import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=37';
 import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=37';
 import { activeFestival, planFestival } from './festival.mjs?v=19';
@@ -68,7 +69,7 @@ export const intervals = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15];
 export const colors = ['#176ab1','#bf4532','#19725f','#8150a4','#8b5b0d','#b03a72','#216c8c','#508034','#a05429','#554db4'];
 export const startCash = 4200;
 export const gameMinutesPerSecond = 2;
-export const capacityMultiplier = state => state.allowOvercapacity ? 2 : 1;
+export const capacityMultiplier = state => [100,125,150,175,200].includes(state.maxCrowding) ? state.maxCrowding/100 : state.allowOvercapacity ? 2 : 1;
 export const minuteLength = 1000 / gameMinutesPerSecond;
 export const hourLength = 60 * minuteLength;
 export const sidingCost = 120;
@@ -330,6 +331,7 @@ export function serviceInfo(state, line, kind, time = state.hours, ignoreInciden
   const config = line.services[kind];
   const stops = kind === 'local' ? line.stops : line.expressStops;
   const blockedTrains = ignoreIncident ? new Set() : affectedTargets(state,'train');
+  for (const train of state.fleet) if (durability(train)<=0 || (train.repairUntil??0)>time) blockedTrains.add(train.id);
   const assigned = config.trains.map(id => state.fleet.find(train => train.id === id)).filter(Boolean);
   const express = line.services.express;
   const ready = expressReady(line);
@@ -364,7 +366,7 @@ export function serviceInfo(state, line, kind, time = state.hours, ignoreInciden
   const headway = directions ? Math.max(...Object.values(directions).map(dir => dir.headway)) : wait(fleet.length)*delayFactor;
   const plannedHeadway = directions ? Math.max(...Object.values(directions).map(dir => dir.planned)) : wait(scheduledTrains);
   const capacity = directions ? Math.max(...Object.values(directions).map(dir => dir.capacity)) : capacityFor(fleet,headway);
-  const active = config.enabled && Boolean(capacity) && (kind === 'local' || ready) && inWindow(time % 24, config);
+  const active = durability(line)>0 && (line.repairUntil??0)<=time && config.enabled && Boolean(capacity) && (kind === 'local' || ready) && inWindow(time % 24, config);
   const cost = active ? roundMoney(3 + lengthOf(state,routePath(line)) * .34 + 3.5 * Math.sqrt(10/headway) +
     fleet.reduce((sum, train) => sum + 2.3 + train.cars * .8, 0)) : 0;
   return { active, key:serviceKey(line.id, kind), line, kind, stops, assigned, fleet, capacity, headway, plannedHeadway, roundTrip, required, cost,
@@ -782,11 +784,11 @@ function majorEvent(state,active,services,population,hour) {
   state.congestionHours = streaks;
   if (!active.length || majorCooldown(state)) return null;
 
-  const lineWear = lines.map(line=>assetWear(state,line,line.builtAt ?? state.hours));
-  const trainWear = trains.map(train=>assetWear(state,train,train.purchasedAt ?? state.hours));
+  const lineWear = lines.map(line=>1-durability(line)/100);
+  const trainWear = trains.map(train=>1-durability(train)/100);
   const wear = (Math.max(0,...lineWear)+Math.max(0,...trainWear))/2;
   const inspection = state.maintenance?.inspections ? inspectionRiskFactor : 1;
-  const overload = state.allowOvercapacity ? Math.max(0,...Object.values(services).map(r=>r.crowdManaged ? 0 : r.load-1)) : 0;
+  const overload = capacityMultiplier(state)>1 ? Math.max(0,...Object.values(services).map(r=>r.crowdManaged ? 0 : r.load-1)) : 0;
   const crowding = worst ? Math.min(1,worst.severity/70) : 0;
   const populationRisk = Math.min(1.5,population/100000);
   const chance = Math.min(.056,.017+.010*populationRisk+.017*wear+.014*crowding)*(1+2.5*overload);
@@ -798,13 +800,13 @@ function majorEvent(state,active,services,population,hour) {
     const tracks = line.track ?? [];
     const surface = tracks.filter(track=>track.mode === 'surface').length/Math.max(1,tracks.length);
     return [
-      candidate('track',line.id,line.name+' '+pick(['선로 장애','신호기 작동 불량','분기기 장애','선로 이물질 발견']),1+lineWear[i]*2,
+      candidate('track',line.id,line.name+' '+pick(['선로 장애','신호기 작동 불량','분기기 장애','선로 이물질 발견']),durabilityRisk(line),
         inspection*nightInspectionRisk(state,'stations',hour,lineWear[i])),
       candidate('noise',line.id,line.name+' '+pick(['주민 소음 민원','심야 진동 민원','곡선구간 마찰음 신고']),(.04+surface*.65)*populationRisk)
     ];
   });
   for (const [i,train] of trains.entries()) {
-    events.push(candidate('train',train.id,'차량 '+train.id+' '+pick(['고장','출입문 고장','제동장치 이상','전력장치 이상']),.8+trainWear[i]*2,
+    events.push(candidate('train',train.id,'차량 '+train.id+' '+pick(['고장','출입문 고장','제동장치 이상','전력장치 이상']),.8*durabilityRisk(train),
       (state.maintenance?.trainInspections ? inspectionRiskFactor : 1)*nightInspectionRisk(state,'trains',hour,trainWear[i])));
   }
   for (const id of new Set(active.flatMap(service=>service.stops))) {
@@ -897,6 +899,11 @@ export function advanceHour(state) {
   const last = simulateHour(state);
   const active = Object.keys(last.services).length ? state.lines.flatMap(line => Object.keys(kinds)
     .map(kind=>serviceInfo(state,line,kind))).filter(service=>service.active) : [];
+  for (const service of active) {
+    const load=last.services[service.key]?.load??0;
+    for (const train of service.fleet) train.durability=Math.max(0,durability(train)-(.1+.25*Math.max(0,load-1))*wearFactor(state,'trains',hour));
+    service.line.durability=Math.max(0,durability(service.line)-.035*(6/Math.max(2,service.headway))*Math.max(1,service.fleet.reduce((s,t)=>s+t.cars,0)/Math.max(1,service.fleet.length)/2)*wearFactor(state,'stations',hour));
+  }
   last.facilityBonus = facilitySatisfactionBonus(state,last.arrivals);
   last.journeyBonus = last.riders ? last.journeyQuality/last.riders : 0;
   recordServiceQuality(state,Object.values(last.services),last.facilityBonus,last.journeyBonus);
@@ -941,12 +948,12 @@ export function advanceHour(state) {
     if (!state.gameOver) event ??= majorEvent(state,active,last.services,population,hour);
     if (!state.gameOver && active.length) {
       minorEvent = equipmentIncident(state,active,hour);
-      const overloaded = active.filter(s=>state.allowOvercapacity && last.services[s.key]?.load>1 && !last.services[s.key]?.crowdManaged);
+      const overloaded = active.filter(s=>capacityMultiplier(state)>1 && last.services[s.key]?.load>1);
       const excess = Math.max(0,...overloaded.map(s=>last.services[s.key].load-1));
       const baseMinor = Math.min(.35,.046*population/55000);
       const minorRoll = minorEvent ? 1 : random(state);
-      if (!minorEvent && minorRoll < baseMinor + .12*excess) {
-        const excessEvent = minorRoll >= baseMinor && overloaded.length > 0;
+      if (!minorEvent && minorRoll < baseMinor) {
+        const excessEvent = false;
         const pool = excessEvent ? overloaded : active;
         const service = pool[Math.floor(random(state)*pool.length)];
         const station = service.stops[Math.floor(random(state)*service.stops.length)];
@@ -957,6 +964,13 @@ export function advanceHour(state) {
         ] : minorEvents;
         const [title,detail,action,cost,duration] = choices[Math.floor(random(state)*choices.length)];
         minorEvent = reportMinor(state,{target:station,label:stationName(state,station,false)+' · '+title,detail,action,cost,expires:state.hours+duration});
+      }
+      if (overloaded.length && random(state)<.4*excess) {
+        const service=overloaded.sort((a,b)=>last.services[b.key].load-last.services[a.key].load)[0];
+        const station=service.stops[Math.floor(random(state)*service.stops.length)];
+        const title=['차내 압박 불편','출입문 주변 과밀','과밀 승객 갈등','과밀로 인한 승하차 지연'][Math.floor(random(state)*4)];
+        const extra=reportMinor(state,{target:station,label:stationName(state,station,false)+' · '+title,detail:'정원 초과 객실의 안전 및 불편 신고입니다.',action:'혼잡 안내요원 배치',cost:28,expires:state.hours+2});
+        minorEvent ??= extra;
       }
     }
   }
