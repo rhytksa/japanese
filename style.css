@@ -891,3 +891,9 @@ input[type="checkbox"] { accent-color: #14604f; width: 16px; height: 16px; margi
 @media(max-height:650px) and (max-width:680px) {
   .mobile-dock :is(#panel-sheet,#hud-detail-content) { max-height:29dvh; }
 }
+
+/* City development catchment */
+#sites .site.development-impact .site-marker { outline:3px solid #d99a19; outline-offset:3px; box-shadow:0 0 0 6px #f6c45355; }
+#sites .site.development-impact em { background:#fff2bf; color:#684600; border-bottom-color:#d99a19; }
+.city-development-option small { display:block; white-space:normal; overflow-wrap:anywhere; }
+#tab-city { white-space:normal; word-break:keep-all; }
