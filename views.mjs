@@ -1,18 +1,18 @@
-import { durability, repairQuotes } from './maintenance.mjs?v=55';
-import { maintenance, upkeep, inspectionRiskFactor, nightInspectionFactor, nightInspectionOffers } from './maintenance.mjs?v=55';
-import { trackWork } from './track-work.mjs?v=55';
-import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=55';
-import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=55';
-import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=55';
-import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate, stationLots } from './amenities.mjs?v=55';
-import { averageFare, minFare, maxFare, maxExpressFare, fareStep, currentFare, currentExpressFare, fareDemand, fareExpectations, satisfactionDemand } from './economy.mjs?v=55';
+import { durability, repairQuotes } from './maintenance.mjs?v=58';
+import { maintenance, upkeep, inspectionRiskFactor, nightInspectionFactor, nightInspectionOffers } from './maintenance.mjs?v=58';
+import { trackWork } from './track-work.mjs?v=58';
+import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=58';
+import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=58';
+import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=58';
+import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate, stationLots } from './amenities.mjs?v=58';
+import { averageFare, minFare, maxFare, maxExpressFare, fareStep, currentFare, currentExpressFare, fareDemand, fareExpectations, satisfactionDemand } from './economy.mjs?v=58';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=55';
+import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=58';
 import {
   areas, vehicles, kinds, intervals, colors,
   stationName, potential, serviceInfo, serviceKey, trainAssignments, lineSegments, peakOccupancy, occupancyBand,
   expressReady, passingSections, sidingCost, routePath, usedTrainOffer, prepareRouteDraft, dailyForecast
-} from './model.mjs?v=55';
+} from './model.mjs?v=58';
 
 export const fmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits:1 }).format;
 export function moneyParts(value, withSign = false) {
@@ -441,7 +441,7 @@ export function cityView(state,plot,baseline) {
     return '<button class="option city-development-option" type="button" data-action="develop-city" data-value="' + kind + '"><span>' +
       item.name + (current ? ' 확장' : ' 개발') + '<small>' + offer.level + '단계 · 정원 ' + fmt(offer.target) +
       '명 · 일자리 ' + fmt(offer.jobs) + '개</small><small>예상 일일 승객 '+fmt(before.riders)+' → '+fmt(after.riders)+'명 ('+signed(after.riders-before.riders)+'명)</small>'+
-      '<small>예상 일일 운임 수입 '+money(before.revenue)+' → '+money(after.revenue)+' ('+money(after.revenue-before.revenue,true)+')</small></span><b>' + money(offer.cost) + '</b></button>';
+      '<small>예상 일일 운임 수입 '+money(before.revenue)+' → '+money(after.revenue)+' ('+money(after.revenue-before.revenue,true)+')</small><small>주변 역 생성 촉진 +'+(offer.level*20)+'%p</small></span><b>' + money(offer.cost) + '</b></button>';
   }).join('');
   return heading(plot.name,area.name + ' 도시 개발') +
     copy('주거단지·상업거리·업무지구에 투자하면 인구와 일자리가 늘어 가까운 역의 이용 수요가 증가합니다. 필수 건설은 아닙니다.') +
@@ -456,7 +456,7 @@ export function cityView(state,plot,baseline) {
 
 function goalRows(state) {
  const day=Math.floor(state.hours/24)+1,stations=Object.keys(state.stations).length;
- return ['south','west','east','north'].map(key=>{
+ return ['south','west','north','east'].map(key=>{
  const a=areas[key],open=state.unlocked.includes(key);
  return '<section class="goal-group"><strong>'+a.name+' · '+(open?'개방 완료':a.unlockDay+'일차부터')+'</strong>'+(open?'':row('운영 일수',fmt(day)+' / '+a.unlockDay)+row('건설 역',fmt(stations)+' / '+a.stations)+(a.riders?row('누적 승객',fmt(state.riders)+' / '+fmt(a.riders)):row('누적 환승',fmt(state.transfers)+' / '+fmt(a.transfers))))+'</section>';
  }).join('');
