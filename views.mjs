@@ -147,8 +147,7 @@ export function buildView(state,id,waiting=0,selections={}) {
     (linked.length ? '<div class="station-route-inline">'+extension+proposed+'</div>' : '') + '</div>' +
     '<div id="station-lines">' + stationLines(state,id,linked) + '</div>' + (!linked.length ? '<div class="station-route-actions">'+extension+proposed+'</div>' : '') +
     stationFacilityGrid(state,id) +
-    '<div id="station-contracts">' + stationContracts(state,id,selections) + '</div>' +
-    (facilitySatisfactionRate(station) ? copy('주변 시설 효과 · 이 역을 최종 목적지로 이용한 승객 100명당 도시 만족도 +'+Number((facilitySatisfactionRate(station)*100).toFixed(3))+'점') : '');
+    '<div id="station-contracts">' + stationContracts(state,id,selections) + '</div>';
 }
 
 export function stationLines(state,id,linked=state.lines.filter(line => line.stops.includes(id))) {
