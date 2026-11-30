@@ -143,8 +143,9 @@ export function buildView(state,id,waiting=0,selections={}) {
     escapeHtml(stationName(state,id,false)) + '"></label><button type="submit" class="secondary">이름 저장</button></form>';
   return title + identity + facts('잠재 수요','<span id="station-potential">' + potential(state,id) + '명/시간</span>','승강장 대기',
     '<span id="station-waiting">' + fmt(waiting) + '명</span>') +
-    '<h3>연결 노선' + (linked.length > 1 ? ' · 환승역' : '') + '</h3>' +
-    '<div id="station-lines">' + stationLines(state,id,linked) + '</div>' + '<div class="station-route-actions">'+extension+proposed+'</div>' +
+    '<div class="station-route-heading"><h3>연결 노선' + (linked.length > 1 ? ' · 환승역' : '') + '</h3>' +
+    (linked.length ? '<div class="station-route-inline">'+extension+proposed+'</div>' : '') + '</div>' +
+    '<div id="station-lines">' + stationLines(state,id,linked) + '</div>' + (!linked.length ? '<div class="station-route-actions">'+extension+proposed+'</div>' : '') +
     stationFacilityGrid(state,id) +
     '<div id="station-contracts">' + stationContracts(state,id,selections) + '</div>' +
     (facilitySatisfactionRate(station) ? copy('주변 시설 효과 · 이 역을 최종 목적지로 이용한 승객 100명당 도시 만족도 +'+Number((facilitySatisfactionRate(station)*100).toFixed(3))+'점') : '');
