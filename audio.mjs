@@ -1,6 +1,10 @@
 const chords = [[48,55,62,64],[45,52,59,60],[41,48,55,57],[43,50,57,59]];
 const melody = [[72,74,76,79],[76,71,72,67],[69,72,76,72],[71,74,69,67]];
-const tempo = .36;
+const tracks = [
+  {chords,melody,tempo:.36},
+  {chords:[[50,57,60,65],[46,53,57,62],[48,55,60,64],[45,52,55,60]],melody:[[74,77,76,72],[70,72,74,77],[76,74,72,67],[69,72,71,67]],tempo:.42},
+  {chords:[[53,60,64,69],[55,62,65,69],[52,59,62,67],[48,55,60,64]],melody:[[77,76,72,69],[74,77,79,74],[76,71,67,71],[72,76,74,72]],tempo:.31}
+];
 const frequency = note => 440 * 2 ** ((note-69)/12);
 
 export function gameAudio(preferences) {
@@ -11,6 +15,9 @@ export function gameAudio(preferences) {
   let rumbleGain;
   let nextBeat = 0;
   let beat = 0;
+  let trackIndex = 0;
+  let loops = 0;
+  let arrivalCount = 0;
   let visible = true;
   let moved = false;
   const last = new Map();
@@ -35,6 +42,7 @@ export function gameAudio(preferences) {
     const now = context.currentTime;
     if (nextBeat < now) nextBeat = now+.04;
     while (nextBeat < now+.13) {
+      const {chords,melody,tempo} = tracks[trackIndex];
       const chord = Math.floor(beat/8);
       const step = beat%8;
       if (step === 0) {
@@ -43,6 +51,7 @@ export function gameAudio(preferences) {
       if (step%2 === 0) tone(musicBus,'triangle',frequency(melody[chord][step/2]),nextBeat,.52,.022);
       else if (step === 3 || step === 7) tone(musicBus,'sine',frequency(chords[chord][1]+12),nextBeat,.3,.016);
       beat = (beat+1)%32;
+      if (beat===0 && ++loops>=4) { loops=0; trackIndex=(trackIndex+1)%tracks.length; }
       nextBeat += tempo;
     }
   }
@@ -85,8 +94,9 @@ export function gameAudio(preferences) {
     if (now-(last.get(cue) ?? -Infinity) < gap) return;
     last.set(cue,now);
     if (cue === 'arrival') {
-      tone(effectsBus,'sine',523,now,.23,.105);
-      tone(effectsBus,'sine',659,now+.14,.32,.10);
+      const notes = [[523,659],[587,784],[440,554]][arrivalCount++%3];
+      tone(effectsBus,'sine',notes[0],now,.23,.105);
+      tone(effectsBus,'sine',notes[1],now+.14,.32,.10);
     } else if (cue === 'boarding') {
       tone(effectsBus,'triangle',740,now+.32,.16,.079);
       tone(effectsBus,'triangle',988,now+.49,.17,.072);
