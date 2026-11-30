@@ -908,9 +908,14 @@ export function advanceHour(state) {
   last.journeyBonus = last.riders ? last.journeyQuality/last.riders : 0;
   recordServiceQuality(state,Object.values(last.services),last.facilityBonus,last.journeyBonus);
   if ((state.hours+1)%24 === 0) assessDay(state,last);
-  const penalty = state.incidents.reduce((sum,event)=>event.minor ? sum : sum+majorPenalty(event,state.hours),0);
+  const operating = scheduledService(state,hour);
+  if (!operating) for (const event of state.incidents) {
+    if (event.minor && Number.isFinite(event.expires)) event.expires += 1;
+    if (!event.minor) event.startedAt = (event.startedAt ?? hour)+1;
+  }
+  const penalty = operating ? state.incidents.reduce((sum,event)=>event.minor ? sum : sum+majorPenalty(event,state.hours),0) : 0;
   if (penalty && !state.gameOver) adjustSatisfaction(state,-penalty,'미해결 중대 민원 누적');
-  const expiredMinor = state.incidents.filter(entry=>entry.minor && entry.expires<=hour+1);
+  const expiredMinor = operating ? state.incidents.filter(entry=>entry.minor && entry.expires<=hour+1) : [];
   const minorPenalty = state.gameOver ? 0 : expiredMinor.filter(entry=>entry.penaltyOnExpiry).length*minorIncidentPenalty;
   if (expiredMinor.length) state.incidents = state.incidents.filter(entry=>!expiredMinor.includes(entry));
   if (minorPenalty) adjustSatisfaction(state,-minorPenalty,'미해결 소규모 민원 자동 종료');
@@ -942,7 +947,7 @@ export function advanceHour(state) {
   if (grew) dailyStationRequest(state);
   let event = null;
   let minorEvent = null;
-  if (!state.gameOver) {
+  if (!state.gameOver && active.length && scheduledService(state,state.hours)) {
     const population = Math.max(0,cityPopulation(state));
     event = takeComplaint(state);
     if (!state.gameOver) event ??= majorEvent(state,active,last.services,population,hour);
