@@ -55,9 +55,17 @@ export function makeCity(base, seed = null, requestedTerrain = 'random') {
   const city = { seed, terrain, map, sites, plots, coast:legacy ? null : { offset:integer(-12,18), wave:integer(3,11), phase:random()*Math.PI*2, edge:integer(145,215), depth:terrain==='군도'?integer(152,175):terrain==='해안'?integer(165,192):integer(190,230), drop:terrain==='평야'||terrain==='산악'?integer(35,65):integer(80,115), islandX:integer(205,280), islandGap:integer(35,65), islandRx:integer(15,28), islandRy:integer(13,24) } };
   for (const point of [...plots,...(legacy ? [] : sites)]) {
     const river = riverAt(city,point.area,point.y);
-    const margin = map[point.area].water.width/2 + 3.1;
+    const margin = map[point.area].water.width ? map[point.area].water.width/2 + 3.1 : 0;
     const delta = point.x-river;
     if (Math.abs(delta) < margin) point.x = Math.round(river + (delta < 0 ? -margin : margin));
+  }
+  if(!legacy){
+    const inland=['평야','산악','호수','하천'].includes(terrain);
+    if(inland) city.coast=null;
+    if(city.coast) city.coast.mirror=random()<.5;
+    if(terrain==='하천') city.crossRiver={y:integer(35,65),wave:integer(12,25),phase:random()*6.28,width:integer(8,15)};
+    if(terrain==='평야'&&random()<.5) city.crossRiver={y:integer(15,80),wave:integer(3,8),phase:random()*6.28,width:3};
+    for(const area of kinds) if(terrain==='하천'||terrain==='평야'||terrain==='호수'||(terrain==='산악'&&area!=='core')||(terrain==='해안'&&area!=='core')) map[area].water.width=0;
   }
   if (!legacy && terrain==='호수') city.lake={x:integer(135,165),y:integer(35,65),rx:integer(11,18),ry:integer(10,17)};
   if (!legacy && terrain==='군도') city.extraIslands=[{x:integer(205,225),gap:integer(28,38),rx:11,ry:10,name:'해솔섬'},{x:integer(275,295),gap:integer(75,90),rx:13,ry:11,name:'별섬'}];
@@ -66,7 +74,7 @@ export function makeCity(base, seed = null, requestedTerrain = 'random') {
     for (const point of [...expanded.sites,...expanded.plots]) {
       const port = ['항구','물류항'].includes(point.name);
       if (point.area === 'south' && point.y > 132) point.x = Math.min(point.x,164);
-      if (port) point.y = Math.max(point.area==='south'?105:5,Math.min(point.area==='south'?195:95,Math.floor(coastAt(expanded,point.x))-3));
+      if (port && expanded.coast) point.y = Math.max(point.area==='south'?105:5,Math.min(point.area==='south'?195:95,Math.floor(coastAt(expanded,point.x))-3));
       else point.y = Math.min(point.y,Math.floor(coastAt(expanded,point.x))-5);
     }
   }
@@ -133,6 +141,7 @@ export function extendCity(city,base) {
 
 export function coastAt(city,x) {
   if (!city.coast) return Infinity;
+  if(city.coast.mirror)x=300-x;
   const slope = Math.max(0,Math.min(1,(x-(city.coast.edge??166))/20));
   const depth = (city.coast.depth??195)-(city.coast.drop??107)*slope+Math.max(0,-x)*1.4;
   return depth+city.coast.offset+Math.sin(x/13+city.coast.phase)*city.coast.wave;
@@ -140,13 +149,16 @@ export function coastAt(city,x) {
 
 export function offshoreIsland(city) {
   if (!city.coast) return null;
-  const x = city.coast.islandX ?? 220+Math.round(city.coast.offset);
+  const rawX = city.coast.islandX ?? 220+Math.round(city.coast.offset);
+  const x=city.coast.mirror?300-rawX:rawX;
   return { x,y:Math.round(coastAt(city,x))+(city.coast.islandGap??52),rx:city.coast.islandRx??23,ry:city.coast.islandRy??18,name:'솔섬' };
 }
 
-export function offshoreIslands(city) { const main=offshoreIsland(city); return main?[main,...(city.extraIslands??[]).map(i=>({...i,y:coastAt(city,i.x)+i.gap}))]:[]; }
+export function offshoreIslands(city) { const main=offshoreIsland(city); return main?[main,...(city.extraIslands??[]).map(i=>{const x=city.coast.mirror?300-i.x:i.x;return {...i,x,y:coastAt(city,x)+i.gap};})]:[]; }
 
+export const crossRiverAt=(city,x)=>city.crossRiver.y+Math.sin(x/36+city.crossRiver.phase)*city.crossRiver.wave;
 export function isSea(city,point) {
+  if(city.crossRiver&&Math.abs(point.y-crossRiverAt(city,point.x))<city.crossRiver.width/2)return true;
   if (city.lake && ((point.x-city.lake.x)/city.lake.rx)**2+((point.y-city.lake.y)/city.lake.ry)**2<=1) return true;
   if (point.y<coastAt(city,point.x)) return false;
   return !offshoreIslands(city).some(island=>((point.x-island.x)/island.rx)**2+((point.y-island.y)/island.ry)**2<=1);
@@ -378,7 +390,7 @@ export function quoteTrack(state,stops,mode,permit = true) {
       const hillArea = state.city.map[district].hill;
       const bank = point.x - riverAt(state.city,river,point.y);
       const side = bank >= 0 ? 1 : -1;
-      if (sea) riverSides.clear();
+      if (sea || !state.city.map[river].water.width) riverSides.clear();
       else {
         if (riverSides.has(river) && riverSides.get(river) !== side) crossing += 1;
         riverSides.set(river,side);
