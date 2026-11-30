@@ -11,7 +11,7 @@ import { gameAudio } from './audio.mjs?v=23';
 import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=37';
 import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=37';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, addDevelopment, cityPopulation, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=37';
+import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=37';
 import {
   areas, vehicles, kinds, intervals, colors, hourLength, minuteLength, gameMinutesPerSecond,
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
@@ -21,7 +21,7 @@ import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraf
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=41';
+} from './views.mjs?v=42';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -255,10 +255,12 @@ function renderSites() {
     siteButtons.push(createSiteButton(state.city.sites[id],id));
   }
   const highlighted = draft ? [...new Set(draftPath())] : [];
+  const developmentPlot = tab === 'city' ? currentPlot() : null;
   for (const [id,button] of siteButtons.entries()) {
     const place = state.city.sites[id];
     const station = state.stations[id];
     button.hidden = (tab === 'city' && !station) || !siteVisible(state,id);
+    button.classList.toggle('development-impact',Boolean(developmentPlot && station && distanceBetween(place,developmentPlot)<=4.8));
     if (button.hidden) continue;
     position(button,place);
     const district = districtOf(id,place);
@@ -308,7 +310,7 @@ function renderSites() {
   renderLots();
   renderDraftSummary();
   $('map-hint').textContent = draft ? '지도를 이동하며 역을 순서대로 선택하세요.' :
-    tab === 'city' ? '지도에서 도시 개발 부지를 선택하세요.' :
+    tab === 'city' ? '개발 부지를 선택하세요. 금색 역은 개발 영향권입니다.' :
     '지도를 밀어 이동하고, 보라색 + 부지나 역을 눌러 관리하세요.';
 }
 function renderPlots() {
@@ -502,7 +504,7 @@ function renderPanel() {
   syncMenu();
   const views = {
     build:() => buildView(state,selected,waitingAt(selected)),
-    city:() => cityView(state,currentPlot()),
+    city:() => cityView(state,currentPlot(),daily()),
     lot:() => lotView(state,stationLots(state,selected)[selectedLot]),
     lines:() => lineView(state,currentLine,currentKind,draft,draft || !state.lines.length ? { lines:{} } : daily()),
     fleet:() => fleetView(state),
@@ -1269,7 +1271,7 @@ $('plots').addEventListener('click',event => {
   if (!button) return;
   selectedPlot = button.dataset.plot;
   showPanel();
-  for(const node of $('plots').querySelectorAll('[data-plot]')) node.setAttribute('aria-pressed',String(node===button));
+  renderSites();
   renderPanel();
 });
 $('lots').addEventListener('click',event => {
