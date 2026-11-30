@@ -946,3 +946,5 @@ input[type="checkbox"] { accent-color: #14604f; width: 16px; height: 16px; margi
 #panel-body .station-route-heading h3 {margin:0;flex:0 0 auto;}
 .station-route-inline {display:flex;align-items:center;justify-content:flex-end;gap:4px;flex:1 1 auto;}
 .station-route-inline button {width:auto;min-width:0;min-height:27px;padding:3px 6px;font-size:.7rem;white-space:nowrap;line-height:1.2;}
+
+.crowding-cap-buttons{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.crowding-cap-buttons label{display:flex;align-items:center;gap:2px;font-size:.72rem}.repair-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.night-repair{display:flex;flex-wrap:wrap;gap:5px}.night-repair h3{flex-basis:100%}
