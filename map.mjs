@@ -1,12 +1,12 @@
 import { createCamera } from './camera.mjs?v=28';
 import { worldBounds, cityBounds, regionBounds, worldCenters } from './world.mjs?v=26';
-import { stationLots, lotArt } from './amenities.mjs?v=37';
+import { stationLots, lotArt } from './amenities.mjs?v=49';
 import { districtOf, drawDistrict } from './districts.mjs?v=34';
-import { affectedTargets } from './response.mjs?v=37';
-import { passengerMotion } from './platforms.mjs?v=37';
-import { railwayMotion, trackPoint } from './motion.mjs?v=37';
-import { riverAt, coastAt, offshoreIsland, siteVisible } from './city.mjs?v=37';
-import { areas, kinds, serviceInfo, lineSegments, occupancyBand, routePath, hourLength, simulateHour } from './model.mjs?v=37';
+import { affectedTargets } from './response.mjs?v=49';
+import { passengerMotion } from './platforms.mjs?v=49';
+import { railwayMotion, trackPoint } from './motion.mjs?v=49';
+import { riverAt, coastAt, offshoreIsland, siteVisible } from './city.mjs?v=49';
+import { areas, kinds, serviceInfo, lineSegments, occupancyBand, routePath, hourLength, simulateHour } from './model.mjs?v=49';
 
 const map = document.getElementById('map');
 const terrain = document.getElementById('terrain');
