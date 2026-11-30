@@ -21,8 +21,8 @@ import {
 import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=55';
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
-  crowdingPolicyView, satisfactionHistoryView, incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=56';
+  metricDetailView, crowdingPolicyView, satisfactionHistoryView, incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
+} from './views.mjs?v=57';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -1472,6 +1472,7 @@ function renderMetrics() {
   drawMetric(canvas,points,activeMetric);
   const history=$('metric-satisfaction-history');history.hidden=activeMetric!=='satisfaction';if(!history.hidden)history.innerHTML=satisfactionHistoryView(state);
   const policy=$('metric-crowding-policy');policy.hidden=activeMetric!=='load';if(!policy.hidden){const markup=crowdingPolicyView(state,'metric');if(policy.innerHTML!==markup)policy.innerHTML=markup;}
+  const detail=$('metric-detail');const markup=metricDetailView(state,activeMetric,cityPopulation(state),state.today.riders,currentMinute());detail.hidden=!markup;if(detail.innerHTML!==markup){const expanded=[...detail.querySelectorAll('details')].map(d=>d.open);const scroll=detail.scrollTop;detail.innerHTML=markup;detail.querySelectorAll('details').forEach((d,i)=>d.open=expanded[i]??false);detail.scrollTop=scroll;}
 }
 function openMetrics(key) {
   activeMetric = key;
@@ -1546,7 +1547,7 @@ rankingForm.addEventListener('submit',async event=>{
   city: run.finalScore.city,
    terrain: run.city.terrain ?? '기존 지도',
    mapSeed: run.city.seed ?? null,
-   gameVersion:56,
+   gameVersion:57,
    fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
