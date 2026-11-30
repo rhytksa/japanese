@@ -1,4 +1,4 @@
-import { fmt } from './views.mjs?v=49';
+import { fmt } from './views.mjs?v=54';
 
 export const metricLabels = {
   satisfaction:['만족도','점','satisfaction'],
