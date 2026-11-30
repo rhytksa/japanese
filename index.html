@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#edf0e8">
   <meta name="description" content="역과 주변시설을 짓고 지하철을 운행하는 도시철도 경영 게임.">
   <title>우리동네 지하철</title>
-  <link rel="stylesheet" href="style.css?v=51">
-  <script src="game.js?v=53" type="module"></script>
+  <link rel="stylesheet" href="style.css?v=54">
+  <script src="game.js?v=54" type="module"></script>
 <meta name="google-adsense-account" content="ca-pub-2925293010111348">
 <style>.site-links{display:flex;flex-wrap:wrap;gap:2px 9px;justify-content:center;align-items:center}.site-links a{color:inherit;text-decoration:underline;font-size:11px;white-space:nowrap}.game-footer{flex-wrap:wrap;gap:2px 8px!important}.site-links a:focus-visible{outline:2px solid currentColor}@media(max-width:600px){.site-links{order:3;width:100%}}</style>
 </head>
@@ -34,6 +34,7 @@
       <div class="sound-controls" aria-label="소리 설정">
         <button type="button" id="music" aria-pressed="false">배경음</button>
         <button type="button" id="effects" aria-pressed="false" title="건설, 승하차, 중대·소규모 민원 알림음 켜기 또는 끄기">효과음</button>
+        <button type="button" id="open-online-rankings" class="secondary">온라인 랭킹</button>
       </div>
     </header>
 
@@ -53,7 +54,7 @@
           <div><h2 id="map-title">해온시 노선도</h2><p id="map-hint">지도에서 건설할 지역을 선택하세요.</p></div>
           <div class="map-head-actions">
             <button type="button" id="morning-news" class="secondary" hidden>오늘 기사 보기</button>
-            <button type="button" id="open-online-rankings" class="secondary">온라인 랭킹 보기</button>
+            <button type="button" id="hud-toggle" aria-expanded="false" aria-controls="hud-detail-content">상태 상세</button>
           </div>
         </header>
         <div class="map" id="map" tabindex="0" aria-label="해온시 지도. 드래그 또는 방향키로 이동합니다.">
@@ -80,7 +81,7 @@
               <button id="first-run-dismiss" type="button" class="secondary" aria-label="첫 운행 안내 닫기">×</button>
             </section>
             <div id="hud-details" class="hud-details">
-              <button type="button" id="hud-toggle" aria-expanded="false" aria-controls="hud-detail-content">상태 상세</button>
+              
               <section id="hud-detail-content" aria-labelledby="hud-detail-title" hidden>
                 <header class="status-panel-header">
                   <h2 id="hud-detail-title">상태 상세</h2>
@@ -116,7 +117,7 @@
           </div>
           <button id="festival-banner" type="button" class="festival-banner" hidden></button>
           <details id="night-log" class="night-log" hidden aria-label="하루 운영 정산">
-            <summary><span>NIGHT · 운영 정산</span><span class="night-close">× 닫기</span></summary>
+            <summary><span>NIGHT · 운영 정산</span></summary>
             <section id="night-report" class="night-report"></section>
           </details>
           <div id="plots" aria-label="도시 개발 부지" hidden></div>
@@ -193,7 +194,7 @@
       <div id="metric-options" class="button-row" aria-label="지표 선택"></div>
       <p id="metric-value" role="status"></p>
       <canvas id="metric-chart" width="600" height="260" role="img"></canvas>
-      <p id="metric-period"></p>
+      <p id="metric-period"></p><section id="metric-satisfaction-history" hidden></section>
       <form method="dialog" class="dialog-actions"><button>닫기</button></form>
     </dialog>
     <dialog id="first-run-dialog" aria-labelledby="first-run-title">
