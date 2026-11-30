@@ -42,7 +42,7 @@ const measures = {
 export function incidentResponse(event) {
   if (event?.minor) return {title:event.action, icon:'!', problem:event.detail, effect:'현장 조치를 앞당겨 사건을 종료합니다.',cost:event.cost};
   const measure = measures[event?.kind];
-  return measure ? { ...measure, cost:measure.cost(event.cost) } : null;
+  return measure ? { ...measure, ...(event.kind==='crowding' && event.label?.includes('과밀') ? {problem:'정원 초과로 객실 혼잡과 안전 불편 신고가 접수됐습니다.',effect:'3시간 동안 승하차 질서를 관리하고 혼잡 민원 위험을 낮춥니다.'} : {}), cost:measure.cost(event.cost) } : null;
 }
 
 export function majorPenalty(event,hour) {
