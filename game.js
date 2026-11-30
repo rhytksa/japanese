@@ -914,7 +914,8 @@ function finishDraft() {
 }
 function repairAssets(kind,id,night=false) {
   if(state.gameOver)return false;
-  const quotes=repairQuotes(state,kind,id,night);
+  const quotes=repairQuotes(state,kind,id,night).filter(q=>night||kind!=='line'||!Object.values(q.asset.services).some(s=>s.enabled));
+  if(kind==='line'&&!night&&!quotes.length){toast('노선 운행을 모두 중지한 후 수리하세요.');return false;}
   const cost=roundMoney(quotes.reduce((s,x)=>s+x.cost,0));
   if(!cost||!transact((night?'야간 ':'')+(kind==='train'?'차량':'선로')+' 수리',-cost))return false;
   for(const {asset} of quotes){asset.durability=100;asset.repairUntil=night?state.hours:state.hours+1;}
@@ -1562,7 +1563,7 @@ rankingForm.addEventListener('submit',async event=>{
   city: run.finalScore.city,
    terrain: run.city.terrain ?? '기존 지도',
    mapSeed: run.city.seed ?? null,
-   gameVersion:49,
+   gameVersion:50,
    fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
@@ -1905,6 +1906,8 @@ $('night-report').addEventListener('change',event=>{
   state.nightPlan=[...selected];save();updateStats();
 });
 $('night-report').addEventListener('click',event => {
+  if(event.target.closest('#toggle-night-plan')){const keys=[...$('night-report').querySelectorAll('[data-night-plan]:not(:disabled)')].map(n=>n.dataset.nightPlan);const all=keys.every(k=>(state.nightPlan??[]).includes(k));state.nightPlan=all?[]:keys;save();updateStats();return;}
+
   if(event.target.closest('#apply-night-plan')&&!$('night-log').hidden&&!scheduledService(state)&&!state.gameOver){
     const chosen=state.nightPlan??[];
     const day=inspectionDay(nextServiceHour(state));
@@ -2052,6 +2055,7 @@ function openResetDialog() {
   const dialog = $('reset-dialog');
   dialog.returnValue = 'cancel';
   $('city-name-input').value = '해온시';
+  document.querySelector('input[name="city-terrain"][value="random"]').checked=true;
   dialog.showModal();
 }
 for (const button of [$('reset'),restartAfterGameOver,$('ranking-reset')]) {
@@ -2065,7 +2069,7 @@ $('reset-dialog').addEventListener('close',() => {
   if (onlineRankDialog.open) onlineRankDialog.close();
   if (finalDialog.open) finalDialog.close();
   closeStatusDetails();
-  state = newGame(undefined,$('city-name-input').value.trim() || '해온시',$('city-terrain-input').value);
+  state = newGame(undefined,$('city-name-input').value.trim() || '해온시',document.querySelector('input[name="city-terrain"]:checked')?.value??'random');
   gameOverAnnounced = false;
   $('ranking-nickname').value = '';
   selected = 5;
