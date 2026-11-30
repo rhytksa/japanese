@@ -897,3 +897,21 @@ input[type="checkbox"] { accent-color: #14604f; width: 16px; height: 16px; margi
 #sites .site.development-impact em { background:#fff2bf; color:#684600; border-bottom-color:#d99a19; }
 .city-development-option small { display:block; white-space:normal; overflow-wrap:anywhere; }
 #tab-city { white-space:normal; word-break:keep-all; }
+
+/* Compact facility management and additional congestion bands */
+:root { --load-crowded:#df792e; --load-overload:#c83b35; --load-extreme:#862849; }
+.load-overload { background:var(--load-overload); }
+.load-extreme { background:var(--load-extreme); }
+#panel-body .compact-maint h2 { font-size:1.25rem; margin:0 0 6px; line-height:1.2; }
+.compact-maint-summary { display:flex; flex-wrap:wrap; align-items:center; gap:4px 9px; background:#e5eee5; border-radius:6px; padding:5px 7px; font-size:.73rem; }
+.compact-maint-summary strong { font-size:.85rem; }
+.compact-maint-group { border-top:1px solid var(--line); margin-top:6px; padding-top:4px; }
+#panel-body .compact-maint-group h3 { margin:0 0 3px; font-size:.83rem; line-height:1.25; }
+.compact-maint .choice-list { gap:2px 6px; }
+.compact-maint .choice-list label { min-height:28px; font-size:.73rem; line-height:1.16; align-items:center; gap:4px; }
+.compact-maint .choice-list label span { min-width:0; }
+.compact-maint .choice-list small { display:block; font-size:.65rem; line-height:1.2; margin-top:1px; }
+.compact-maint .choice-list input { flex:none; margin:0; }
+.compact-maint .compact-policy { grid-template-columns:1fr; }
+.compact-maint-note { color:var(--muted); font-size:.65rem; line-height:1.2; margin:3px 0; }
+@media(max-width:360px) { .compact-maint .choice-list label { font-size:.68rem; } }
