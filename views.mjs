@@ -166,7 +166,7 @@ export function stationLines(state,id,linked=state.lines.filter(line => line.sto
     return '<button class="line-choice" type="button" data-action="station-line" data-value="' + line.id + '">' +
       '<span class="line-summary"><i class="line-dot" style="--route:' + line.color + '"></i>' + escapeHtml(line.name) +
       '<span class="line-tag">' + endpoints + '</span></span><small>' + summary +
-      ' · <span class="line-crowding">' + lineCrowdingBadge(state,line) + '</span>'+ (currentLine===undefined?'':' · 순익 '+money(Object.entries(state.last?.services??{}).filter(([key])=>key.startsWith(line.id+':')).reduce((sum,[key,s])=>sum+(s.revenue??0)-(s.cost??0),0),true)+'/h')+'</small></button>';
+      ' · <span class="line-crowding">' + lineCrowdingBadge(state,line) + '</span>'+'</small></button>';
   }).join('') + '</div>';
 }
 
