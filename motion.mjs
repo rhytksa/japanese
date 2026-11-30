@@ -1,16 +1,16 @@
 import { distance, platformDwell, routePath } from './model.mjs?v=37';
 
-const stepMinutes = .1;
-const separation = 1.35;
-const approach = 14;
-const terminalDwell = 3;
+const stepMinutes = .05;
+const separation = .675;
+const approach = 7;
+const terminalDwell = 1.5;
 
 function trackFor(state,service) {
   const { line,kind } = service;
   const stops = kind === 'express' ? line.stops.slice(line.stops.indexOf(service.stops[0]),
     line.stops.indexOf(service.stops.at(-1))+1) : routePath(line);
   const positions = [0];
-  stops.slice(1).forEach((id,i) => positions.push(positions[i] + 2.8 * distance(state,stops[i],id)));
+  stops.slice(1).forEach((id,i) => positions.push(positions[i] + 1.4 * distance(state,stops[i],id)));
   return { stops,positions,circular:Boolean(line.circular) };
 }
 
@@ -29,7 +29,7 @@ function makePlan(service,track,train,index) {
 function startVehicle(train,plan,now) {
   const dir = plan.dir;
   const station = dir === 1 ? 0 : plan.track.stops.length-1;
-  const offset = (plan.track.circular ? plan.headway : Math.min(plan.headway,8)) * plan.offset + (plan.kind === 'express' ? 2.4 : 0);
+  const offset = (plan.track.circular ? plan.headway : Math.min(plan.headway,4)) * plan.offset + (plan.kind === 'express' ? 1.2 : 0);
   return { ...train,plan,dir,station,s:plan.track.positions[station],side:0,
     readyAt:now+offset,parked:true,retiring:false,yieldTo:null,visible:false };
 }
@@ -62,7 +62,7 @@ function sameTrack(a,b) {
 
 function nextExpress(train,others) {
   return others.find(other => sameTrack(train,other) && other.plan.kind === 'express' && !other.parked &&
-    (train.s-other.s)*train.dir > .15 && (train.s-other.s)*train.dir < approach);
+    (train.s-other.s)*train.dir > .075 && (train.s-other.s)*train.dir < approach);
 }
 
 function platformHold(train,others,now) {
@@ -75,14 +75,14 @@ function platformHold(train,others,now) {
   if (train.yieldTo !== null) {
     const express = others.find(other => other.id === train.yieldTo);
     if (express && sameTrack(train,express) && !express.parked && (express.s-train.s)*train.dir < separation) {
-      train.side = Math.min(1,train.side + stepMinutes/.65);
+      train.side = Math.min(1,train.side + stepMinutes/.325);
       return true;
     }
     train.yieldTo = null;
   }
   if (train.side > 0) {
     const occupied = others.some(other => sameTrack(train,other) && mainTrack(other) && Math.abs(other.s-train.s) < separation);
-    if (!occupied) train.side = Math.max(0,train.side - stepMinutes/.65);
+    if (!occupied) train.side = Math.max(0,train.side - stepMinutes/.325);
     return true;
   }
   return now < train.readyAt;
@@ -123,8 +123,8 @@ function moveTrain(train,others,now,arrive) {
   const terminal = !circular && boundary;
   const stopping = terminal || train.plan.regularStops.has(stops[next]);
   if (!train.departAt) train.departAt = now-1;
-  const accelerate = Math.min(1,.35+(now-train.departAt)*1.7);
-  const brake = stopping ? Math.min(1,.32+far*1.7) : 1;
+  const accelerate = Math.min(1,.35+(now-train.departAt)*3.4);
+  const brake = stopping ? Math.min(1,.32+far*3.4) : 1;
   const span = Math.min(far,Math.min(movementRoom(train,others),stepMinutes * Math.min(accelerate,brake)));
   train.s += span * train.dir;
   if (stopping && span >= far-1e-7) {

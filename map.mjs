@@ -282,7 +282,7 @@ export function setMap(nextState, stops, congestionLines) {
     .filter(service => service.active);
   motion.configure(nextState,runningServices);
   flows = simulateHour(nextState);
-  passengers.configure(flows,runningServices,affectedTargets(nextState,'station'));
+  passengers.configure(flows,runningServices,affectedTargets(nextState,'station'),nextState.allowOvercapacity ? 2 : 1);
 }
 
 function building(x,y,w,h,kind,index) {

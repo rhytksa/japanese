@@ -1800,6 +1800,12 @@ panel.addEventListener('input',event=>{
 });
 panel.addEventListener('change',event=>{
   const input = event.target;
+  if (input.name === 'overcapacity' && !state.gameOver) {
+    state.allowOvercapacity = input.checked;
+    commit();
+    panel.querySelector('[name="overcapacity"]')?.focus({preventScroll:true});
+    return;
+  }
   const key = input.value;
   if (input.name !== 'maintenance' || state.gameOver || !Object.hasOwn(maintenance,key)) return;
   (state.maintenance ??= {})[key] = input.checked;

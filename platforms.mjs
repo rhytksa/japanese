@@ -5,7 +5,9 @@ export function passengerMotion() {
   let events = [];
   let previous = null;
 
-  function configure(flows,services,closedStations) {
+  let multiplier = 1;
+  function configure(flows,services,closedStations,boardingMultiplier = 1) {
+    multiplier = boardingMultiplier;
     const slots = new Map();
     for (const service of services) {
       for (const [index,id] of service.stops.entries()) {
@@ -43,7 +45,7 @@ export function passengerMotion() {
     train.passengers = (train.passengers ?? 0)-exiting;
     if (train.parked && arrivalDir !== null) train.passengers = 0;
     const boarding = train.retiring || !queue ? 0 :
-      Math.min(Math.floor(queue.count), Math.max(0,vehicles[train.cars].capacity-train.passengers));
+      Math.min(Math.floor(queue.count), Math.max(0,vehicles[train.cars].capacity*multiplier-train.passengers));
     if (queue) queue.count -= boarding;
     train.passengers += boarding;
     if (boarding || exiting) events.push({ id,when,lineId,boarding,exiting });
