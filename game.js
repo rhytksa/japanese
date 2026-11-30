@@ -1,28 +1,28 @@
-import { repairQuotes } from './maintenance.mjs?v=55';
-import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=55';
-import { metricLabels, drawMetric } from './metrics.mjs?v=55';
-import { adjustSatisfaction } from './economy.mjs?v=55';
-import { activeFestival } from './festival.mjs?v=55';
-import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=55';
-import { recordGoals, expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=55';
-import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=55';
-import { incidentResponse, responsePrices, applyResponse, affectedTargets } from './response.mjs?v=55';
-import { dayReport } from './daily.mjs?v=55';
+import { repairQuotes } from './maintenance.mjs?v=58';
+import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=58';
+import { metricLabels, drawMetric } from './metrics.mjs?v=58';
+import { adjustSatisfaction } from './economy.mjs?v=58';
+import { activeFestival } from './festival.mjs?v=58';
+import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=58';
+import { recordGoals, expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=58';
+import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=58';
+import { incidentResponse, responsePrices, applyResponse, affectedTargets } from './response.mjs?v=58';
+import { dayReport } from './daily.mjs?v=58';
 import { gameAudio } from './audio.mjs?v=23';
-import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=55';
-import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=55';
+import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=58';
+import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=58';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=55';
+import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=58';
 import {
   areas, vehicles, kinds, intervals, colors, hourLength, minuteLength, gameMinutesPerSecond,
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
   serviceKey, serviceInfo, unlockAreas, dailyForecast, advanceHour, roundMoney, stationName, potential, routePath, scheduledService, nextServiceHour, skipOffHours, usedTrainOffer
-} from './model.mjs?v=56';
-import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=55';
+} from './model.mjs?v=58';
+import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=58';
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   metricDetailView, crowdingPolicyView, satisfactionHistoryView, incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=57';
+} from './views.mjs?v=58';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -1547,7 +1547,7 @@ rankingForm.addEventListener('submit',async event=>{
   city: run.finalScore.city,
    terrain: run.city.terrain ?? '기존 지도',
    mapSeed: run.city.seed ?? null,
-   gameVersion:57,
+   gameVersion:58,
    fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
