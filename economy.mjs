@@ -93,7 +93,8 @@ export function recordServiceQuality(state,services,facilityBonus = 0,journeyBon
     const score = delayed ? -.8 :
       severeCongestion(service) && !service.crowdManaged ? -.45 :
       longWait ? -.35 : load >= standard.crowding ? -.10 : .55;
-    total += score*passengers-.18*standard.strictness*riders;
+    const overloadPenalty = Math.max(0,load-1)*1.2;
+    total += (score-overloadPenalty)*passengers-.18*standard.strictness*riders;
     weight += passengers;
   }
   if (!weight) return;
