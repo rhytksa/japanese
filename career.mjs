@@ -1,5 +1,5 @@
-import { adjustSatisfaction } from './economy.mjs?v=37';
-import { cityPopulation, siteVisible } from './city.mjs?v=37';
+import { adjustSatisfaction } from './economy.mjs?v=49';
+import { cityPopulation, siteVisible } from './city.mjs?v=49';
 
 export const expansionFees = { west:950, east:1700 };
 
