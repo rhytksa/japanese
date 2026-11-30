@@ -395,7 +395,7 @@ function durabilityBar(asset) {
 function trackMaintenanceView(state,line) {
   const running=Object.values(line.services).some(s=>s.enabled);
   const q=repairQuotes(state,'line',line.id)[0];
-  return '<section class="track-maintenance"><h3>선로 관리</h3><div class="track-maintenance-row">'+durabilityBar(line)+button(q?'수리 '+money(q.cost):'수리 불필요','repair-line',line.id,'secondary',!q||running||state.gameOver)+'</div><small>'+ (running?'완행·급행 운행을 모두 중지하면 수리할 수 있습니다.':'운행 중단 상태 · 수리 가능')+'</small></section>';
+  return '<section class="track-maintenance"><h3>선로 관리</h3><div class="track-maintenance-row">'+durabilityBar(line)+button(q?'수리 '+money(q.cost):'수리','repair-line',line.id,'secondary',!q||running||state.gameOver)+'</div><small>'+ (running?'완행·급행 운행을 모두 중지하면 수리할 수 있습니다.':'운행 중단 상태 · 수리 가능')+'</small></section>';
 }
 
 export function fleetInventory(state) {
@@ -407,7 +407,7 @@ export function fleetInventory(state) {
     const assignment = line ? escapeHtml(line.name) + ' ' + kinds[kind] : '기지 대기';
     const offer = usedTrainOffer(state,train);
     const q=repairQuotes(state,'train',train.id)[0];
-    return '<article class="fleet-vehicle compact-vehicle"><div class="vehicle-head"><strong>'+String(train.id).padStart(3,'0')+' · '+train.cars+'량</strong><div class="vehicle-buttons">'+button(q?'수리 '+money(q.cost):'수리 불필요','repair-train',train.id,'secondary',!q||state.gameOver)+button('판매 '+money(offer.value),'sell-train',train.id,'secondary',offer.assigned||offer.broken||state.gameOver)+'</div></div><small>'+assignment+(offer.broken?' · 고장':'')+' · '+fmt(offer.age)+'일</small>'+durabilityBar(train)+'</article>';
+    return '<article class="fleet-vehicle compact-vehicle"><div class="vehicle-head"><strong>'+String(train.id).padStart(3,'0')+' · '+train.cars+'량</strong><div class="vehicle-buttons">'+button(q?'수리 '+money(q.cost):'수리','repair-train',train.id,'secondary',!q||state.gameOver)+button('판매 '+money(offer.value),'sell-train',train.id,'secondary',offer.assigned||offer.broken||state.gameOver)+'</div></div><small>'+assignment+(offer.broken?' · 고장':'')+' · '+fmt(offer.age)+'일</small>'+durabilityBar(train)+'</article>';
   }).join('');
 }
 
@@ -418,10 +418,9 @@ export const purchaseBalance = (state,vehicle) => state.cash >= vehicle.cost
 export function fleetView(state) {
   return heading('차량기지') + '<p id="fleet-cash">' + fleetCash(state) + '</p>' +
     (state.lines.length ? button('노선에 차량 배정','assign-fleet','','primary full') : '') +
-    '<div class="options">' + Object.entries(vehicles).map(([cars,vehicle]) =>
+    '<div class="options vehicle-purchase-grid">' + Object.entries(vehicles).map(([cars,vehicle]) =>
       '<button class="option" type="button" data-action="buy-train" data-value="' + cars + '"' + disabled(state.cash < vehicle.cost) + '><span>' +
-      cars + '량 편성 구매<small>열차 1회에 ' + vehicle.capacity + '명 수송 · <span data-car-balance="' + cars +
-      '">' + purchaseBalance(state,vehicle) + '</span></small></span><b>' + money(vehicle.cost) + '</b></button>').join('') +
+      cars + '량<small>'+vehicle.capacity+'명/회</small></span><b>' + money(vehicle.cost) + '</b></button>').join('') +
     '</div><h3>보유 차량 ' + state.fleet.length + '대</h3>'+button('전체 차량 수리 · '+money(repairQuotes(state,'train').reduce((s,x)=>s+x.cost,0)),'repair-train','all','secondary full',!repairQuotes(state,'train').length||state.gameOver)+'<div class="fleet-inventory" id="fleet-inventory">' +
     fleetInventory(state) + '</div>';
 }
@@ -507,9 +506,7 @@ export function statusView(state,population,metro,minute) {
       .map(([key,label])=>'<button type="button" class="secondary" data-metric="'+key+'">'+label+' 추이</button>').join('')+'</div>';
 }
 
-export function morningView(state) {
-  const news = cityNews(state);
-  const report = state.previousDay;
+export function satisfactionHistoryView(state) {
   const logs = state.satisfactionLogs ?? [];
   const logHtml = logs.length
     ? logs.map(entry => row(
@@ -521,16 +518,19 @@ export function morningView(state) {
         '<strong class="' + signClass(state.satisfactionChange ?? 0) + '">' + signed(state.satisfactionChange ?? 0) + '점</strong>'
       );
 
+
+ return '<div class="satisfaction-history"><h3>만족도 상승·하락 사유</h3>'+logHtml+'</div>';
+}
+
+export function morningView(state) {
+  const news = cityNews(state);
+  const report = state.previousDay;
   return '<h2 id="morning-title">'+escapeHtml(state.city.name)+' 시민일보</h2>' +
     copy(fmt(news.day)+'일차 · 아침 운영일지') +
     (report ? '<div class="morning-report"><h3>전날 운영 실적</h3>' +
       row('승객 / 운영 손익','<strong>'+fmt(report.riders)+'명 · '+money(report.profit,true)+'</strong>') +
       row('만족도 변화 / 최고 혼잡도','<strong>'+signed(report.satisfactionChange)+'점 · '+
         (report.peak === null ? '기록 없음' : percent(report.peak))+'</strong>') + '</div>' : '') +
-    '<div class="morning-report"><h3>승객 만족도 상승·하락 사유 (현재 ' + fmt(state.satisfaction) + '점)</h3>' +
-      logHtml +
-      hint('※ 배차 지연·혼잡(90% 이상)·미해결 민원이 있으면 하락하고, 원활한 수송·역 주변 편의시설·야간/첫차 운행·주민 요청 달성 시 상승합니다.') +
-    '</div>' +
     news.stories.map(([title,body],index)=>{
       const requested = index === 0 && news.request.id !== null && !news.request.fulfilled;
       return '<article class="news-story'+(requested ? ' station-request' : '')+'"><strong>'+escapeHtml(title)+'</strong>'+
@@ -580,6 +580,10 @@ export function onlineRankingsView(state,ranking,standalone=false) {
     (ranking.message ? '<p class="hint" role="status">'+escapeHtml(ranking.message)+'</p>' : '')+rankingRows(ranking)+pages;
 }
 
+function goalGroupsView(state) {
+ const list=goals(state), done=g=>!!state.achievedGoals?.[g[0]]||g[1]>=g[2];
+ return '<p>달성 '+list.filter(done).length+' / '+list.length+'개</p>'+[...new Set(list.map(g=>g[4]))].map(group=>{const entries=list.filter(g=>g[4]===group);return '<details class="goal-group"><summary>'+group+' · '+entries.filter(done).length+'/'+entries.length+'</summary>'+entries.map(g=>row(g[0]+' · '+fmt(g[3])+'점','<strong>'+(done(g)?'달성':fmt(g[1])+' / '+fmt(g[2]))+'</strong>')).join('')+'</details>';}).join('');
+}
 export function careerView(state,rankings,population) {
   const score = scoreCard(state);
   const modes = modeShare(state,population);
@@ -592,9 +596,8 @@ export function careerView(state,rankings,population) {
     ].map(value=>'<td>'+value+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>' : copy('저장된 랭킹이 없습니다.');
   return heading('도시 운영 기록',escapeHtml(state.city.name)) +
     facts('운영 점수',fmt(score.score)+'점','현재 자금',money(state.cash)) +
-    '<section id="online-rankings" aria-label="온라인 도시 랭킹"></section><h3>목표 달성</h3>' + goals(state).map(([label,value,target]) =>
-      row(label,'<strong>'+(value>=target?'달성':fmt(value)+' / '+fmt(target))+'</strong>')).join('') +
-    copy('목표당 200점 · 전날 지하철 분담률 보너스 최대 1,500점') +
+    '<section id="online-rankings" aria-label="온라인 도시 랭킹"></section><h3>목표 달성</h3>'+goalGroupsView(state)+
+    copy('목표 최초 달성 시 운영점수 반영 · 전날 분담률 보너스 최대 1,500점') +
     '<h3>교통 수송 분담률</h3>' + row('지하철 분담률','<strong>'+percent(modes.share)+'</strong>') +
     row('인구 대비 오늘 지하철 이용 건수','<strong>'+percent(modes.perResident)+'</strong>') +
     copy('오늘 수송량 · 지하철 '+fmt(modes.metro)+'명 · 버스 약 '+fmt(modes.bus)+'명 · 페리 약 '+fmt(modes.ferry)+'명') +
@@ -641,17 +644,17 @@ export function nightReportView(report, next, hour, state) {
   const nextDay = next !== null && Math.floor(next/24) > Math.floor(hour/24);
   const nextTime = next === null ? '' : (nextDay ? '다음 날 ' : '') + String(next%24).padStart(2,'0') + ':00';
   const skip = nextTime ? '<button type="button" class="secondary" id="skip-night">다음 첫차로 건너뛰기 · ' + nextTime + '</button>' : '';
-  return '<header><h2>' + fmt(report.day) + '일차 운영 정산</h2></header><dl>' +
+  const plan=state?nightPlanView(state,next,skip):'';
+  const split=plan.indexOf('<section');
+  return '<header><h2>' + fmt(report.day) + '일차 운영 정산</h2></header>'+ (split>=0?plan.slice(0,split):'')+'<dl class="night-metrics">' +
     metric('승객',fmt(report.riders) + '명') +
     metric('만족도 변화',signed(report.satisfactionChange) + '점',signClass(report.satisfactionChange)) +
     metric('자금 변화',money(report.cashChange,true),signClass(report.cashChange)) +
     metric('운영 손익',money(report.profit,true),signClass(report.profit)) +
     metric('운임 수입',money(report.revenue)) + metric('운영비',money(report.cost)) +
     metric('시설 관리비',money(report.maintenanceCost ?? 0)) +
-    (report.inspectionCost ? metric('야간 점검비',money(report.inspectionCost)) : '') +
     metric('최고 혼잡도',report.peak === null ? '—' : percent(report.peak)) +
-    metric('운행 시간',fmt(report.operatingHours) + '시간') +
-    '</dl>' + (state ? nightPlanView(state,next,skip) : '') + (report.partial ? copy('업데이트 이후 집계된 실적입니다.') : '');
+    '</dl><p class="night-hours">운행 '+fmt(report.operatingHours)+'시간'+(report.inspectionCost?' · 야간 점검비 '+money(report.inspectionCost):'')+'</p>' + (split>=0?plan.slice(split):'') + (report.partial ? copy('업데이트 이후 집계된 실적입니다.') : '');
 }
 
 export function nightPlanView(state,next,skip='') {
@@ -663,10 +666,10 @@ export function nightPlanView(state,next,skip='') {
   const total=available.filter(x=>selected.includes(x.key)).reduce((s,x)=>s+x.cost,0);
   const all=available.length>0&&available.every(x=>selected.includes(x.key));
   const check=x=>'<input type="checkbox" data-night-plan="'+x.key+'"'+checked(selected.includes(x.key)&&x.cost>0)+disabled(!x.cost)+'>';
-  return '<section class="night-repair compact-night"><div class="night-plan-head"><h3>야간 정비 계획</h3><button type="button" class="secondary" id="toggle-night-plan"'+disabled(!available.length)+'>'+(all?'전체 해제':'전체 선택')+'</button></div>'+
-    '<div class="night-repair-grid">'+repairs.map(x=>{const d=x.assets.length?x.assets.reduce((s,a)=>s+durability(a),0)/x.assets.length:100;return '<label class="night-plan-card"><span class="night-card-head">'+check(x)+'<strong>'+x.label+'</strong><small>20% 할인</small></span>'+durabilityBar({durability:d})+'<span class="night-card-cost">'+(x.cost?money(x.cost):'수리 불필요')+'</span></label>';}).join('')+'</div>'+
+  return '<div class="night-bottom night-top-actions"><button type="button" class="primary" id="apply-night-plan"'+disabled(!total||total>state.cash)+'>선택 정비 실행</button>'+skip+'</div><section class="night-repair compact-night"><div class="night-plan-head"><h3>야간 정비 계획</h3><button type="button" class="secondary" id="toggle-night-plan"'+disabled(!available.length)+'>'+(all?'전체 해제':'전체 선택')+'</button></div>'+
+    '<div class="night-repair-grid">'+repairs.map(x=>{const d=x.assets.length?x.assets.reduce((s,a)=>s+durability(a),0)/x.assets.length:100;return '<label class="night-plan-card"><span class="night-card-head">'+check(x)+'<strong>'+x.label+'</strong><small>20% 할인</small></span>'+durabilityBar({durability:d})+'<span class="night-card-cost">'+(x.cost?money(x.cost):'수리')+'</span></label>';}).join('')+'</div>'+
     '<div class="night-inspect-grid">'+inspections.map(x=>'<label class="night-plan-card">'+check(x)+'<span><strong>'+x.label+'</strong><small>'+(x.done?'완료':x.available?money(x.cost):'대상 없음')+'</small></span></label>').join('')+'</div>'+
-    '<p>총 정비 비용 <strong>'+money(total)+'</strong></p><div class="night-bottom"><button type="button" class="primary" id="apply-night-plan"'+disabled(!total||total>state.cash)+'>선택 정비 실행</button>'+skip+'</div></section>';
+    '<p>총 정비 비용 <strong>'+money(total)+'</strong></p></section>';
 }
 
 export function nightInspectionView(state,day) {
