@@ -1,4 +1,4 @@
-import { adjustSatisfaction } from './economy.mjs?v=54';
+import { adjustSatisfaction } from './economy.mjs?v=58';
 
 const measures = {
   track:{
@@ -84,6 +84,7 @@ export function reportMajor(state,event,minute=0) {
 export function reportMinor(state,event) {
   const entry = { ...event,id:state.nextIncidentId++,startedAt:state.hours,minor:true,penaltyOnExpiry:true };
   state.incidents.push(entry);
+  adjustSatisfaction(state,-.5,'소규모 민원 접수');
   return entry;
 }
 
