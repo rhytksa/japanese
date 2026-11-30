@@ -21,7 +21,7 @@ import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraf
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=43';
+} from './views.mjs?v=44';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -941,6 +941,8 @@ function buildOnLot(key) {
   if (!transact(stationName(state,selected,false)+' 인근 '+item.name,-item.cost)) return false;
   station.buildings = lots.map(lot=>lot.key);
   station.buildings[selectedLot] = key;
+  tab = 'build';
+  selectedLot = null;
   toast(item.name+' 완공 · 잠재 수요 +'+item.demand+'명/시간');
   return true;
 }
@@ -1706,10 +1708,34 @@ panel.addEventListener('click',event => {
     openTrainSale(value);
     return;
   }
-  if (action === 'open-lots') {
-    togglePlacement(true);
-    $('map').focus({preventScroll:true});
-    toast('시설 부지를 선택하세요. 지도 빈 곳을 누르면 배치를 끝냅니다.');
+  if (action === 'open-lots' || action === 'view-station-facility') {
+    const lots = stationLots(state,selected);
+    const lot = action === 'view-station-facility' ? lots[Number(value)] : lots.find(item=>!item.key);
+    if (!lot) return toast('빈 시설 부지가 없습니다.');
+    selectedLot = lot.index;
+    tab = 'lot';
+    placement = false;
+    showPanel();
+    sheet.scrollTop = 0;
+    renderSites();
+    renderPanel();
+    return;
+  }
+  if (action === 'contract-duration') {
+    const [product,company,days] = value.split(':');
+    const offer = contractOffer(state,selected,product,Number(company),Number(days),potential(state,selected));
+    if (!offer) return;
+    const stationId = selected;
+    confirmRoute('계약 체결',offer.company+' · '+days+'일 · 선지급 '+money(offer.value),'계약 체결',()=>{
+      if (selected !== stationId || state.gameOver) return;
+      const form = document.createElement('form');
+      form.dataset.product = product;
+      const input = document.createElement('input');
+      input.name = 'offer';
+      input.value = company+':'+days;
+      form.append(input);
+      if (signStationContract(form)) commit();
+    });
     return;
   }
   if (action === 'extend-from-site') {
