@@ -17,12 +17,12 @@ import {
   areas, vehicles, kinds, intervals, colors, hourLength, minuteLength, gameMinutesPerSecond,
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
   serviceKey, serviceInfo, unlockAreas, dailyForecast, advanceHour, roundMoney, stationName, potential, routePath, scheduledService, nextServiceHour, skipOffHours, usedTrainOffer
-} from './model.mjs?v=49';
+} from './model.mjs?v=51';
 import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=49';
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
-  incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=49';
+  incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
+} from './views.mjs?v=51';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -722,6 +722,7 @@ function tick() {
       const itemLine = state.lines.find(entry => entry.id === Number(item.dataset.value));
       item.querySelector('.line-operations').textContent = lineOperations(state,itemLine);
       item.querySelector('.line-crowding').textContent = lineCrowdingBadge(state,itemLine);
+      const net=item.querySelector('.line-net');if(net)net.textContent=lineHourlyNet(state,itemLine);
     }
   }
 }
@@ -1563,7 +1564,7 @@ rankingForm.addEventListener('submit',async event=>{
   city: run.finalScore.city,
    terrain: run.city.terrain ?? '기존 지도',
    mapSeed: run.city.seed ?? null,
-   gameVersion:50,
+   gameVersion:51,
    fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
@@ -2157,8 +2158,9 @@ mapSurface.addEventListener('pointerdown',event=>{
   if (event.target.closest(mapControls)) return;
   if (compactLayout.matches) mapToolsToggle.setAttribute('aria-expanded','false');
   if (pointers.size === 0) { moved=false; ignoreTap=false; }
-  if (event.pointerType === 'mouse' && (event.button !== 0 || event.target.closest('[data-site],[data-lot],[data-plot]'))) return;
+  if (event.pointerType === 'mouse' && (event.button !== 0)) return;
   pointers.set(event.pointerId,{x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY});
+  if(event.pointerType==='mouse'&&!event.target.closest('[data-site],[data-lot],[data-plot]'))mapSurface.setPointerCapture(event.pointerId);
   if (pointers.size >= 2) {
     moved=true;
     ignoreTap=true;
