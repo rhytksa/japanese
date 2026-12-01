@@ -1,14 +1,14 @@
-import { durability, durabilityRisk, wearFactor } from './maintenance.mjs?v=59';
-import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=59';
-import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=59';
-import { activeFestival, planFestival } from './festival.mjs?v=59';
-import { recordFinancePressure, dailyStationRequest, expireStationRewards, recordMetricHistory } from './career.mjs?v=59';
-import { activeContract, normalizeContracts, expireContracts } from './contracts.mjs?v=59';
-import { startDay, recordOperatingHour, rollDay } from './daily.mjs?v=59';
-import { amenities, facilityKeys, facilitySatisfactionBonus } from './amenities.mjs?v=59';
-import { averageFare, currentFare, currentExpressFare, fareDemand, satisfactionDemand, migrateSatisfaction, adjustSatisfaction, initialSatisfaction, recordServiceQuality, severeCongestion } from './economy.mjs?v=59';
+import { durability, durabilityRisk, wearFactor } from './maintenance.mjs?v=60';
+import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=60';
+import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=60';
+import { activeFestival, planFestival } from './festival.mjs?v=60';
+import { recordFinancePressure, dailyStationRequest, expireStationRewards, recordMetricHistory } from './career.mjs?v=60';
+import { activeContract, normalizeContracts, expireContracts } from './contracts.mjs?v=60';
+import { startDay, recordOperatingHour, rollDay } from './daily.mjs?v=60';
+import { amenities, facilityKeys, facilitySatisfactionBonus } from './amenities.mjs?v=60';
+import { averageFare, currentFare, currentExpressFare, fareDemand, satisfactionDemand, migrateSatisfaction, adjustSatisfaction, initialSatisfaction, recordServiceQuality, severeCongestion } from './economy.mjs?v=60';
 import { districtTraffic } from './districts.mjs?v=34';
-import { makeCity, randomSeed, distanceBetween, cityDemand, cityPopulation, growCity, takeComplaint, extendCity, coastAt, nameCitySites, revealCitySites, expandOutskirts, fillOlderOutskirts } from './city.mjs?v=59';
+import { makeCity, randomSeed, distanceBetween, cityDemand, cityPopulation, growCity, takeComplaint, extendCity, coastAt, nameCitySites, revealCitySites, expandOutskirts, fillOlderOutskirts } from './city.mjs?v=60';
 
 const site = (name, zone, type, x, y, demand, cost, area = 'core') =>
   ({ name, zone, type, x, y, demand, cost, area });
@@ -370,7 +370,7 @@ export function serviceInfo(state, line, kind, time = state.hours, ignoreInciden
   const cost = active ? roundMoney(3 + lengthOf(state,routePath(line)) * .34 + 3.5 * Math.sqrt(10/headway) +
     fleet.reduce((sum, train) => sum + 2.3 + train.cars * .8, 0)) : 0;
   return { active, key:serviceKey(line.id, kind), line, kind, stops, assigned, fleet, capacity, headway, plannedHeadway, roundTrip, required, cost,
-    directions, clockwise, segments:segmentTimes, passingDelay:passing.length * 3 };
+    directions, clockwise, segments:segmentTimes, passingDelay:passing.length * 3, delayFactor, blocked:assigned.filter(t=>blockedTrains.has(t.id)), reserve:assigned.filter(t=>!blockedTrains.has(t.id)&&!fleet.includes(t)) };
 }
 
 export function startOperation(state,preferredLine) {
@@ -791,7 +791,8 @@ function majorEvent(state,active,services,population,hour) {
   const overload = capacityMultiplier(state)>1 ? Math.max(0,...Object.values(services).map(r=>r.crowdManaged ? 0 : r.load-1)) : 0;
   const crowding = worst ? Math.min(1,worst.severity/70) : 0;
   const populationRisk = Math.min(1.5,population/100000);
-  const chance = Math.min(.056,.017+.010*populationRisk+.017*wear+.014*crowding)*(1+2.5*overload);
+  const scale=1+.2*Math.max(0,lines.length-1);
+  const chance = Math.min(.40,Math.min(.056,.017+.010*populationRisk+.017*wear+.014*crowding)*scale*(1+2.5*overload));
   if (random(state)>=chance) return null;
 
   const candidate = (kind,target,label,weight,risk = 1) => ({kind,target,label,weight,risk});
@@ -901,8 +902,8 @@ export function advanceHour(state) {
     .map(kind=>serviceInfo(state,line,kind))).filter(service=>service.active) : [];
   for (const service of active) {
     const load=last.services[service.key]?.load??0;
-    for (const train of service.fleet) train.durability=Math.max(0,durability(train)-(.1+.25*Math.max(0,load-1))*wearFactor(state,'trains',hour));
-    service.line.durability=Math.max(0,durability(service.line)-.035*(6/Math.max(2,service.headway))*Math.max(1,service.fleet.reduce((s,t)=>s+t.cars,0)/Math.max(1,service.fleet.length)/2)*wearFactor(state,'stations',hour));
+    for (const train of service.fleet) train.durability=Math.max(0,durability(train)-(.2+.5*Math.max(0,load-1))*wearFactor(state,'trains',hour));
+    service.line.durability=Math.max(0,durability(service.line)-.10*(6/Math.max(2,service.headway))*Math.max(1,service.fleet.reduce((s,t)=>s+t.cars,0)/Math.max(1,service.fleet.length)/2)*wearFactor(state,'stations',hour));
   }
   last.facilityBonus = facilitySatisfactionBonus(state,last.arrivals);
   last.journeyBonus = last.riders ? last.journeyQuality/last.riders : 0;
@@ -955,7 +956,8 @@ export function advanceHour(state) {
       minorEvent = equipmentIncident(state,active,hour);
       const overloaded = active.filter(s=>capacityMultiplier(state)>1 && last.services[s.key]?.load>1);
       const excess = Math.max(0,...overloaded.map(s=>last.services[s.key].load-1));
-      const baseMinor = Math.min(.35,.046*population/55000);
+      const stationCount=new Set(active.flatMap(s=>s.stops)).size,trainCount=new Set(active.flatMap(s=>s.fleet.map(t=>t.id))).size;
+      const baseMinor = Math.min(.65,.046*population/55000*(1+.035*Math.max(0,stationCount-4)+.015*Math.max(0,trainCount-2)+.12*Math.max(0,new Set(active.map(s=>s.line.id)).size-1)));
       const minorRoll = minorEvent ? 1 : random(state);
       if (!minorEvent && minorRoll < baseMinor) {
         const excessEvent = false;
