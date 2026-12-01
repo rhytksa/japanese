@@ -1,28 +1,28 @@
-import { repairQuotes } from './maintenance.mjs?v=58';
-import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=58';
-import { metricLabels, drawMetric } from './metrics.mjs?v=58';
-import { adjustSatisfaction } from './economy.mjs?v=58';
-import { activeFestival } from './festival.mjs?v=58';
-import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=58';
-import { recordGoals, expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=58';
-import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=58';
-import { incidentResponse, responsePrices, applyResponse, affectedTargets } from './response.mjs?v=58';
-import { dayReport } from './daily.mjs?v=58';
+import { repairQuotes } from './maintenance.mjs?v=60';
+import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=60';
+import { metricLabels, drawMetric } from './metrics.mjs?v=60';
+import { adjustSatisfaction } from './economy.mjs?v=60';
+import { activeFestival } from './festival.mjs?v=60';
+import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=60';
+import { recordGoals, expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=60';
+import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=60';
+import { incidentResponse, responsePrices, applyResponse, affectedTargets, reportMinor } from './response.mjs?v=61';
+import { dayReport } from './daily.mjs?v=60';
 import { gameAudio } from './audio.mjs?v=23';
-import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=58';
-import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=58';
+import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=60';
+import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=60';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=58';
+import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=60';
 import {
   areas, vehicles, kinds, intervals, colors, hourLength, minuteLength, gameMinutesPerSecond,
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
   serviceKey, serviceInfo, unlockAreas, dailyForecast, advanceHour, roundMoney, stationName, potential, routePath, scheduledService, nextServiceHour, skipOffHours, usedTrainOffer
-} from './model.mjs?v=58';
-import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=58';
+} from './model.mjs?v=61';
+import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=60';
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   metricDetailView, crowdingPolicyView, satisfactionHistoryView, incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=58';
+} from './views.mjs?v=60';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -168,9 +168,15 @@ function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { node.hidden = true; }, 3200);
 }
+function showFundingTip(force=false) {
+ if(state.fundingTipSeen||state.gameOver||!Object.keys(state.stations).length||(!force&&state.cash>=300))return;
+ state.fundingTipSeen=true;save();
+ const dialog=$('funding-tip-dialog');if(!dialog.open)dialog.showModal();
+}
 function transact(label, amount) {
   if (amount < 0 && state.cash < -amount) {
     toast('보유 자금이 부족합니다.');
+    showFundingTip(true);
     return false;
   }
   state.cash = roundMoney(state.cash + amount);
@@ -460,6 +466,7 @@ function inspectionDay(next) {
 }
 function updateStats() {
   updateClock();
+  showFundingTip();
   $('map-title').textContent = state.city.name + ' 노선도'+(state.city.terrain?' · '+state.city.terrain:'');
   $('map').setAttribute('aria-label',state.city.name+' 지도. 드래그 또는 방향키로 이동합니다.');
   $('free-mode-label').hidden = !state.freeMode;
@@ -898,6 +905,7 @@ function finishDraft() {
     resetTraffic();
   } else state.lines.push(line);
   keepOrRemoveTracks(state,quote,demolish);
+  if(demolish&&quote.removed.length)reportMinor(state,{target:line.id,label:line.name+' 선로 철거 민원',detail:'선로 철거에 따른 소음과 통행 불편 신고입니다.',action:'주민 안내 및 현장 정리',cost:25,expires:state.hours+2});
   complaint(state,line,quote);
   const noise = takeComplaint(state,currentMinute());
   currentLine = line.id;
@@ -1486,6 +1494,7 @@ exchangeForm.addEventListener('submit',event=>{
   if (!exchangeSatisfaction(state,gain)) return;
   exchangeDialog.close();
   gameOverAnnounced = false;
+  delete state.rankChoice;
   finalDialog.close();
   commit();
   toast('운영점수 '+fmt(gain * satisfactionExchangeRate)+'점 사용 · 만족도 '+fmt(gain)+'점으로 운영을 재개합니다.');
@@ -1498,6 +1507,8 @@ function finishGame(reopen = false) {
     if (exchangeDialog.open) exchangeDialog.close();
     toggleTime(false);
     state.finalScore ??= { ...scoreCard(state),minute:currentMinute() };
+    state.rankNickname ??= '철도운영자'+String(Math.floor(Math.random()*100000)).padStart(5,'0');
+    state.rankTimestamp ??= Date.now();
     save();
   }
   if (finalDialog.open || (!reopen && state.rankChoice)) return;
@@ -1505,38 +1516,28 @@ function finishGame(reopen = false) {
   $('game-over-reason').textContent = state.gameOverReason === 'satisfaction'
     ? '승객 만족도가 0점에 도달해 운영이 중단됐습니다.'
     : '자금이 −500만 원 이하이고 운행 적자가 3시간 누적돼 운영이 중단됐습니다.';
-  rankingForm.hidden = Boolean(run.rankChoice);
+  rankingForm.hidden = Boolean(run.freeMode);
+  $('ranking-nickname').value=run.rankNickname??'';
   recoverWithPoints.hidden = !satisfactionExchangeLimit(run);
   $('play-free').hidden = state.gameOverReason === 'satisfaction' || Boolean(state.revivalUsed);
-  skipRanking.textContent = run.rankChoice ? '운영 기록 보기' : '기록 남기지 않기';
+  skipRanking.textContent = '운영 기록 보기';
   finalRankingText.textContent = '최종 '+fmt(run.finalScore.score)+'점';
   finalDialog.showModal();
-  if (run.rankChoice === 'saved') {
-    finalRankingText.textContent += ' · '+(run.finalRankDate ? run.finalRankDate+' 일간 ' : '등록 당시 온라인 ')+fmt(run.finalRank)+'위';
-  } else if (!run.rankChoice) {
-    finalRankingText.textContent += ' · 예상 순위 확인 중';
-    fetchFirebaseRankings('day')
-  .then(({entries})=>{
-    const rank = entries.filter(e => e.score > run.finalScore.score).length + 1;
-    if (run === state && finalDialog.open && !run.rankChoice) finalRankingText.textContent = '최종 '+fmt(run.finalScore.score)+'점 · 등록하면 현재 '+fmt(rank)+'위';
-  }).catch(()=>{
-    if (run === state && finalDialog.open && !run.rankChoice) finalRankingText.textContent = '최종 '+fmt(run.finalScore.score)+'점 · 예상 순위를 불러올 수 없습니다.';
-  });
-  }
+  if(run.rankChoice==='saved')finalRankingText.textContent+=' · '+run.rankNickname+' · 일간 '+fmt(run.finalRank??0)+'위';
+  else if(!run.freeMode)void registerFinalRank(run,run.rankNickname);
 }
 
-rankingForm.addEventListener('submit',async event=>{
-  event.preventDefault();
-  const run = state;
-  const submit = rankingForm.querySelector('[type=submit]');
-  const input = $('ranking-nickname');
-  const nickname = input.value.trim();
-  if (!run.gameOver || run.freeMode || run.rankChoice || submit.disabled) return;
-  if (!nickname || /[\p{Cc}\p{Cf}]/u.test(nickname)) {
-    input.setCustomValidity('랭킹에 표시할 이름을 입력하세요.');
-    input.reportValidity();
-    return;
-  }
+rankingForm.addEventListener('submit',event=>{
+ event.preventDefault();
+ const nickname=$('ranking-nickname').value.trim()||state.rankNickname;
+ if(nickname)void registerFinalRank(state,nickname);
+});
+async function registerFinalRank(run,nickname){
+ const submit=rankingForm.querySelector('[type=submit]'),input=$('ranking-nickname');
+ if(!run.gameOver||run.freeMode||submit.disabled)return;
+ if(!nickname||nickname.length>20||/[\p{Cc}\p{Cf}]/u.test(nickname)){
+ input.setCustomValidity('랭킹에 표시할 이름을 확인하세요.');input.reportValidity();return;
+ }
   submit.disabled = skipRanking.disabled = restartAfterGameOver.disabled = $('play-free').disabled = $('game-over-rankings').disabled = true;
   recoverWithPoints.hidden = true;
   try {
@@ -1547,7 +1548,7 @@ rankingForm.addEventListener('submit',async event=>{
   city: run.finalScore.city,
    terrain: run.city.terrain ?? '기존 지도',
    mapSeed: run.city.seed ?? null,
-   gameVersion:58,
+   gameVersion:61,
    fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
@@ -1555,7 +1556,7 @@ rankingForm.addEventListener('submit',async event=>{
   satisfaction: run.finalScore.satisfaction,
   stations: run.finalScore.stations,
   lines: run.finalScore.lines,
-  timestamp: Date.now()
+  timestamp: run.rankTimestamp ??= Date.now()
 };
 const response = await fetch(`${FIREBASE_DB_URL}/rankings/${run.rankKey}.json`, {
   method: 'PUT',
@@ -1563,8 +1564,8 @@ const response = await fetch(`${FIREBASE_DB_URL}/rankings/${run.rankKey}.json`, 
   body: JSON.stringify(payload)
 });
 if (!response.ok) throw new Error();
-const { entries, firstDate } = await fetchFirebaseRankings('day');
-const rank = entries.filter(e => e.score > payload.score).length + 1;
+const { entries, firstDate } = await fetchFirebaseRankings('day').catch(()=>({entries:null,firstDate:null}));
+const rank = entries ? entries.filter(e => e.score > payload.score).length + 1 : null;
     if (state !== run) return;
     run.rankChoice = 'saved';
     run.finalRank = rank;
@@ -1572,17 +1573,18 @@ const rank = entries.filter(e => e.score > payload.score).length + 1;
     run.rankNickname = nickname;
     saveScore();
     save();
-    rankingForm.hidden = true;
+    rankingForm.hidden = false;
+    $('ranking-nickname').value=nickname;
     skipRanking.textContent = '운영 기록 보기';
-    finalRankingText.textContent = '일간 '+fmt(rank)+'위로 기록을 등록했습니다.';
+    finalRankingText.textContent = nickname+' · '+(rank===null?'등록 완료':'일간 '+fmt(rank)+'위로 등록 완료');
     refreshOnlineRanking();
   } catch {
     if (state === run) finalRankingText.textContent = '등록하지 못했습니다. 잠시 후 다시 시도하세요.';
   } finally {
     submit.disabled = skipRanking.disabled = restartAfterGameOver.disabled = $('play-free').disabled = $('game-over-rankings').disabled = false;
-    if (state === run && run.rankChoice === 'saved') $('game-over-rankings').focus();
+    if(state===run)recoverWithPoints.hidden=!satisfactionExchangeLimit(run);
   }
-});
+}
 $('ranking-nickname').addEventListener('input',event=>event.target.setCustomValidity(''));
 finalDialog.addEventListener('cancel',event=>event.preventDefault());
 skipRanking.addEventListener('click',()=>{
@@ -1624,7 +1626,7 @@ const actions = {
   'edit-line':() => {
     const original = lineSelected();
     if (!original) return false;
-    draft = { stops:[...original.stops],mode:'surface',original,side:'edit',circular:Boolean(original.circular) };
+    draft = { stops:[...original.stops],mode:'preserve',original,side:'edit',circular:Boolean(original.circular) };
     placement=false;
     showPanel();
     sheet.scrollTop = 0;
@@ -1666,7 +1668,7 @@ const actions = {
   'extend-line':() => {
     const original = lineSelected();
     if (!original || original.circular) return false;
-    draft = { stops:[],mode:'surface',original,side:'nearest' };
+    draft = { stops:[],mode:'preserve',original,side:'nearest' };
     placement=false;
     showPanel();
     sheet.scrollTop = 0;

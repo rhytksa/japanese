@@ -1,14 +1,14 @@
-import { durability, durabilityRisk, wearFactor } from './maintenance.mjs?v=58';
-import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=58';
-import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=58';
-import { activeFestival, planFestival } from './festival.mjs?v=58';
-import { recordFinancePressure, dailyStationRequest, expireStationRewards, recordMetricHistory } from './career.mjs?v=58';
-import { activeContract, normalizeContracts, expireContracts } from './contracts.mjs?v=58';
-import { startDay, recordOperatingHour, rollDay } from './daily.mjs?v=58';
-import { amenities, facilityKeys, facilitySatisfactionBonus } from './amenities.mjs?v=58';
-import { averageFare, currentFare, currentExpressFare, fareDemand, satisfactionDemand, migrateSatisfaction, adjustSatisfaction, initialSatisfaction, recordServiceQuality, severeCongestion } from './economy.mjs?v=58';
+import { durability, durabilityRisk, wearFactor } from './maintenance.mjs?v=60';
+import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=60';
+import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=61';
+import { activeFestival, planFestival } from './festival.mjs?v=60';
+import { recordFinancePressure, dailyStationRequest, expireStationRewards, recordMetricHistory } from './career.mjs?v=60';
+import { activeContract, normalizeContracts, expireContracts } from './contracts.mjs?v=60';
+import { startDay, recordOperatingHour, rollDay } from './daily.mjs?v=60';
+import { amenities, facilityKeys, facilitySatisfactionBonus } from './amenities.mjs?v=60';
+import { averageFare, currentFare, currentExpressFare, fareDemand, satisfactionDemand, migrateSatisfaction, adjustSatisfaction, initialSatisfaction, recordServiceQuality, severeCongestion } from './economy.mjs?v=60';
 import { districtTraffic } from './districts.mjs?v=34';
-import { makeCity, randomSeed, distanceBetween, cityDemand, cityPopulation, growCity, takeComplaint, extendCity, coastAt, nameCitySites, revealCitySites, expandOutskirts, fillOlderOutskirts } from './city.mjs?v=58';
+import { makeCity, randomSeed, distanceBetween, cityDemand, cityPopulation, growCity, takeComplaint, extendCity, coastAt, nameCitySites, revealCitySites, expandOutskirts, fillOlderOutskirts } from './city.mjs?v=60';
 
 const site = (name, zone, type, x, y, demand, cost, area = 'core') =>
   ({ name, zone, type, x, y, demand, cost, area });
@@ -52,8 +52,8 @@ export const places = [
 
 export const areas = {
  core:{name:'도심'},
- south:{name:'남부',unlockDay:5,stations:4,riders:5000,desc:'역 4개 · 누적 승객 5,000명'},
- west:{name:'서부',unlockDay:10,stations:6,riders:15000,desc:'역 6개 · 누적 승객 15,000명'},
+ south:{name:'남부',unlockDay:3,stations:4,riders:5000,desc:'역 4개 · 누적 승객 5,000명'},
+ west:{name:'서부',unlockDay:7,stations:6,riders:15000,desc:'역 6개 · 누적 승객 15,000명'},
  east:{name:'동부',unlockDay:20,stations:10,transfers:500,desc:'역 10개 · 누적 환승 500명'},
  north:{name:'북부',unlockDay:15,stations:8,riders:30000,desc:'역 8개 · 누적 승객 30,000명'}
 };
@@ -370,7 +370,7 @@ export function serviceInfo(state, line, kind, time = state.hours, ignoreInciden
   const cost = active ? roundMoney(3 + lengthOf(state,routePath(line)) * .34 + 3.5 * Math.sqrt(10/headway) +
     fleet.reduce((sum, train) => sum + 2.3 + train.cars * .8, 0)) : 0;
   return { active, key:serviceKey(line.id, kind), line, kind, stops, assigned, fleet, capacity, headway, plannedHeadway, roundTrip, required, cost,
-    directions, clockwise, segments:segmentTimes, passingDelay:passing.length * 3 };
+    directions, clockwise, segments:segmentTimes, passingDelay:passing.length * 3, delayFactor, blocked:assigned.filter(t=>blockedTrains.has(t.id)), reserve:assigned.filter(t=>!blockedTrains.has(t.id)&&!fleet.includes(t)) };
 }
 
 export function startOperation(state,preferredLine) {
@@ -901,8 +901,8 @@ export function advanceHour(state) {
     .map(kind=>serviceInfo(state,line,kind))).filter(service=>service.active) : [];
   for (const service of active) {
     const load=last.services[service.key]?.load??0;
-    for (const train of service.fleet) train.durability=Math.max(0,durability(train)-(.1+.25*Math.max(0,load-1))*wearFactor(state,'trains',hour));
-    service.line.durability=Math.max(0,durability(service.line)-.035*(6/Math.max(2,service.headway))*Math.max(1,service.fleet.reduce((s,t)=>s+t.cars,0)/Math.max(1,service.fleet.length)/2)*wearFactor(state,'stations',hour));
+    for (const train of service.fleet) train.durability=Math.max(0,durability(train)-(.2+.5*Math.max(0,load-1))*wearFactor(state,'trains',hour));
+    service.line.durability=Math.max(0,durability(service.line)-.10*(6/Math.max(2,service.headway))*Math.max(1,service.fleet.reduce((s,t)=>s+t.cars,0)/Math.max(1,service.fleet.length)/2)*wearFactor(state,'stations',hour));
   }
   last.facilityBonus = facilitySatisfactionBonus(state,last.arrivals);
   last.journeyBonus = last.riders ? last.journeyQuality/last.riders : 0;
@@ -955,7 +955,8 @@ export function advanceHour(state) {
       minorEvent = equipmentIncident(state,active,hour);
       const overloaded = active.filter(s=>capacityMultiplier(state)>1 && last.services[s.key]?.load>1);
       const excess = Math.max(0,...overloaded.map(s=>last.services[s.key].load-1));
-      const baseMinor = Math.min(.35,.046*population/55000);
+      const stationCount=new Set(active.flatMap(s=>s.stops)).size,trainCount=new Set(active.flatMap(s=>s.fleet.map(t=>t.id))).size;
+      const baseMinor = Math.min(.65,.046*population/55000*(1+.035*Math.max(0,stationCount-4)+.015*Math.max(0,trainCount-2)+.12*Math.max(0,new Set(active.map(s=>s.line.id)).size-1)));
       const minorRoll = minorEvent ? 1 : random(state);
       if (!minorEvent && minorRoll < baseMinor) {
         const excessEvent = false;

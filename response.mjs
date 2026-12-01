@@ -1,4 +1,4 @@
-import { adjustSatisfaction } from './economy.mjs?v=58';
+import { adjustSatisfaction } from './economy.mjs?v=60';
 
 const measures = {
   track:{
@@ -67,7 +67,7 @@ export const affectedTargets = (state,kind) => new Set(
 );
 
 export function majorCooldown(state) {
-  const last = state.lastMajorHour ?? -24;
+  const last=state.lastMajorHour??-24;
   return state.hours-last<12 || Math.floor(state.hours/24)===Math.floor(last/24);
 }
 
@@ -76,6 +76,8 @@ export function reportMajor(state,event,minute=0) {
   const entry = { ...event,id:state.nextIncidentId++,startedAt:state.hours,startedMinute:minute };
   delete entry.expires;
   state.incidents.push(entry);
+  const day=Math.floor(state.hours/24);
+  state.majorCount=(state.majorDay===day?state.majorCount??0:0)+1;state.majorDay=day;
   state.lastMajorHour = state.hours;
   adjustSatisfaction(state,-(event.kind === 'track' ? 5 : 4),'중대 민원 접수');
   return entry;
@@ -84,7 +86,7 @@ export function reportMajor(state,event,minute=0) {
 export function reportMinor(state,event) {
   const entry = { ...event,id:state.nextIncidentId++,startedAt:state.hours,minor:true,penaltyOnExpiry:true };
   state.incidents.push(entry);
-  adjustSatisfaction(state,-.5,'소규모 민원 접수');
+  adjustSatisfaction(state,-1,'소규모 민원 접수');
   return entry;
 }
 
