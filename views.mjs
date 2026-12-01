@@ -1,18 +1,18 @@
-import { durability, repairQuotes } from './maintenance.mjs?v=58';
-import { maintenance, upkeep, inspectionRiskFactor, nightInspectionFactor, nightInspectionOffers } from './maintenance.mjs?v=58';
-import { trackWork } from './track-work.mjs?v=58';
-import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=58';
-import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=58';
-import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=58';
-import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate, stationLots } from './amenities.mjs?v=58';
-import { averageFare, minFare, maxFare, maxExpressFare, fareStep, currentFare, currentExpressFare, fareDemand, fareExpectations, satisfactionDemand } from './economy.mjs?v=58';
+import { durability, repairQuotes } from './maintenance.mjs?v=60';
+import { maintenance, upkeep, inspectionRiskFactor, nightInspectionFactor, nightInspectionOffers } from './maintenance.mjs?v=60';
+import { trackWork } from './track-work.mjs?v=60';
+import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=60';
+import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=60';
+import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=60';
+import { amenities, facilityTiers, facilityAvailability, facilitySatisfactionRate, stationLots } from './amenities.mjs?v=60';
+import { averageFare, minFare, maxFare, maxExpressFare, fareStep, currentFare, currentExpressFare, fareDemand, fareExpectations, satisfactionDemand } from './economy.mjs?v=60';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=58';
+import { modes, development, developmentOffer, cityPopulation, distanceBetween } from './city.mjs?v=60';
 import {
   areas, vehicles, kinds, intervals, colors,
   stationName, potential, serviceInfo, serviceKey, trainAssignments, lineSegments, peakOccupancy, occupancyBand,
   expressReady, passingSections, sidingCost, routePath, usedTrainOffer, prepareRouteDraft, dailyForecast
-} from './model.mjs?v=58';
+} from './model.mjs?v=60';
 
 export const fmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits:1 }).format;
 export function moneyParts(value, withSign = false) {
@@ -274,7 +274,7 @@ function passingTrackView(state,line) {
 }
 
 export function capacitySummary(info) {
-  const timing = ' · ' + (info.line.circular ? '한 바퀴 ' : '왕복 ') + fmt(info.roundTrip) + '분';
+  const timing = ' · ' + (info.line.circular ? '한 바퀴 ' : '왕복 ') + fmt(info.roundTrip) + '분'+' · 배정 '+info.assigned.length+'대 / 운행 투입 '+info.fleet.length+'대'+(info.blocked?.length?' · 운행 불가 '+info.blocked.length+'대':'')+(info.reserve?.length?' · 예비 '+info.reserve.length+'대':'')+' · 필요 '+info.required+'대'+(info.delayFactor>1?' · 장애·공사 지연 +'+Math.round((info.delayFactor-1)*100)+'%':'');
   if (info.directions) {
     return [1,-1].map(dir => {
       const entry = info.directions[dir];
@@ -299,7 +299,7 @@ function serviceForm(state,line,kind) {
   const fleet = '<fieldset><legend>배정 차량</legend>' +
     (choices.length ? '<div class="choice-list fleet-picker">' + choices.map(train =>
       '<label><input name="train" type="checkbox" value="' + train.id + '"' + checked(config.trains.includes(train.id)) +
-      '>' + trainLabel(train) + (affectedTargets(state,'train').has(train.id) ? ' <small>고장</small>' : '') + '</label>'
+      '>' + trainLabel(train) + (affectedTargets(state,'train').has(train.id) ? ' <small>고장</small>' : durability(train)<=0?' <small>내구도 0%</small>':(train.repairUntil??0)>state.hours?' <small>정비 중</small>':'') + '</label>'
     ).join('') + '</div>' : hint('배정할 수 있는 차량이 없습니다. 차량을 구매하세요.')) + '</fieldset>';
   return '<form data-form="service" class="service-form" novalidate><label class="check-label"><input name="enabled" type="checkbox"' +
     checked(config.enabled) + disabled(badExpress && !config.enabled) + '> ' + kinds[kind] + ' 운행</label>' +
@@ -335,7 +335,7 @@ function draftView(state,draft) {
   const tooShort = !plan.valid;
   const quote = tooShort ? null : trackWork(state,plan.path,mode,original,draft.demolish);
   const totalCost = (quote?.cost ?? 0)+plan.stationCost;
-  const toggle = '<div class="service-tabs" aria-label="선로 공법">' + Object.entries(modes).map(([id,label]) =>
+  const toggle = '<div class="service-tabs" aria-label="선로 공법">' + Object.entries(original?{preserve:'기존 공법 유지',...modes}:modes).map(([id,label]) =>
     '<button type="button" data-action="track-mode" data-value="' + id + '" aria-pressed="' + (mode === id) + '">' + label + '</button>').join('') + '</div>';
   const detail = quote ? row('기본 공사비','<strong>' + money(quote.base) + '</strong>') +
     row('교량 / 하저터널','<strong>' + quote.bridges + ' / ' + quote.waterTunnels + '곳</strong>') +
@@ -343,7 +343,7 @@ function draftView(state,draft) {
     row('교량·터널 추가 비용','<strong>' + money(quote.extra) + '</strong>') +
     row('기존 선로 재사용','<strong>' + quote.reused + '구간</strong>') +
     (quote.removed.length ? row('미사용 선로 '+quote.removed.length+'구간',
-      button(draft.demolish ? '철거 선택 · ' + money(quote.demolition) : '보존 선택 · 무료','toggle-demolition')) : '') +
+      button(draft.demolish ? '철거 선택 · 무료 (민원 발생)' : '보존 선택 · 무료','toggle-demolition')) : '') +
     (plan.newStations.length ? row('새 역 '+plan.newStations.length+'곳 건설비','<strong>'+money(plan.stationCost)+'</strong>') : '') +
     row('공사비 합계','<strong>' + money(totalCost) + '</strong>') +
     row('공사 후 잔액',bankable(state.cash-totalCost,'draft-balance')) +
