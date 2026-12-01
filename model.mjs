@@ -1,6 +1,6 @@
 import { durability, durabilityRisk, wearFactor } from './maintenance.mjs?v=60';
 import { upkeep, inspectionRiskFactor, nightInspectionItems, nightInspectionRisk, defaultMaintenance } from './maintenance.mjs?v=60';
-import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=60';
+import { majorPenalty, minorIncidentPenalty, reportMajor, reportMinor, normalizeIncidents, affectedTargets, majorCooldown } from './response.mjs?v=61';
 import { activeFestival, planFestival } from './festival.mjs?v=60';
 import { recordFinancePressure, dailyStationRequest, expireStationRewards, recordMetricHistory } from './career.mjs?v=60';
 import { activeContract, normalizeContracts, expireContracts } from './contracts.mjs?v=60';
@@ -791,8 +791,7 @@ function majorEvent(state,active,services,population,hour) {
   const overload = capacityMultiplier(state)>1 ? Math.max(0,...Object.values(services).map(r=>r.crowdManaged ? 0 : r.load-1)) : 0;
   const crowding = worst ? Math.min(1,worst.severity/70) : 0;
   const populationRisk = Math.min(1.5,population/100000);
-  const scale=1+.2*Math.max(0,lines.length-1);
-  const chance = Math.min(.40,Math.min(.056,.017+.010*populationRisk+.017*wear+.014*crowding)*scale*(1+2.5*overload));
+  const chance = Math.min(.056,.017+.010*populationRisk+.017*wear+.014*crowding)*(1+2.5*overload);
   if (random(state)>=chance) return null;
 
   const candidate = (kind,target,label,weight,risk = 1) => ({kind,target,label,weight,risk});
