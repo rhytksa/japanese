@@ -6,7 +6,7 @@ import { activeFestival } from './festival.mjs?v=60';
 import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=60';
 import { recordGoals, expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=60';
 import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=60';
-import { incidentResponse, responsePrices, applyResponse, affectedTargets, reportMinor } from './response.mjs?v=60';
+import { incidentResponse, responsePrices, applyResponse, affectedTargets, reportMinor } from './response.mjs?v=61';
 import { dayReport } from './daily.mjs?v=60';
 import { gameAudio } from './audio.mjs?v=23';
 import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=60';
@@ -17,7 +17,7 @@ import {
   areas, vehicles, kinds, intervals, colors, hourLength, minuteLength, gameMinutesPerSecond,
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
   serviceKey, serviceInfo, unlockAreas, dailyForecast, advanceHour, roundMoney, stationName, potential, routePath, scheduledService, nextServiceHour, skipOffHours, usedTrainOffer
-} from './model.mjs?v=60';
+} from './model.mjs?v=61';
 import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=60';
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
@@ -1548,7 +1548,7 @@ async function registerFinalRank(run,nickname){
   city: run.finalScore.city,
    terrain: run.city.terrain ?? '기존 지도',
    mapSeed: run.city.seed ?? null,
-   gameVersion:60,
+   gameVersion:61,
    fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
