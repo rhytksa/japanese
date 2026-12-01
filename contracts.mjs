@@ -1,4 +1,4 @@
-import { amenities, facilityKeys } from './amenities.mjs?v=49';
+import { amenities, facilityKeys } from './amenities.mjs?v=59';
 export const sponsors = [
   { name:'해온메디컬', factor:1 },
   { name:'한빛금융', factor:1.15 },
@@ -58,7 +58,7 @@ export function contractOffer(state,id,product,companyIndex,days,demand) {
       !contractDays.includes(days) || activeContract(state,id,product)) return null;
   const weekly = product === 'naming' ? 28+.6*demand : 12+.27*demand;
   const durationFactor = (product === 'ads' ? { 7:1,14:1.75,30:3.25 } : { 7:1,14:1.85,30:3.6 })[days];
-  const value = Math.round(weekly*sponsor.factor*durationFactor);
+  const value = Math.round(weekly*sponsor.factor*durationFactor*.85);
   return { company:sponsor.name, days, value, expires:state.hours+days*24 };
 }
 
