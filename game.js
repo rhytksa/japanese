@@ -1,28 +1,28 @@
-import { repairQuotes } from './maintenance.mjs?v=59';
-import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=59';
-import { metricLabels, drawMetric } from './metrics.mjs?v=59';
-import { adjustSatisfaction } from './economy.mjs?v=59';
-import { activeFestival } from './festival.mjs?v=59';
-import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=59';
-import { recordGoals, expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=59';
-import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=59';
-import { incidentResponse, responsePrices, applyResponse, affectedTargets } from './response.mjs?v=59';
-import { dayReport } from './daily.mjs?v=59';
+import { repairQuotes } from './maintenance.mjs?v=60';
+import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=60';
+import { metricLabels, drawMetric } from './metrics.mjs?v=60';
+import { adjustSatisfaction } from './economy.mjs?v=60';
+import { activeFestival } from './festival.mjs?v=60';
+import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=60';
+import { recordGoals, expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=60';
+import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=60';
+import { incidentResponse, responsePrices, applyResponse, affectedTargets, reportMinor } from './response.mjs?v=60';
+import { dayReport } from './daily.mjs?v=60';
 import { gameAudio } from './audio.mjs?v=23';
-import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=59';
-import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=59';
+import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=60';
+import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=60';
 import { districtOf } from './districts.mjs?v=34';
-import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=59';
+import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=60';
 import {
   areas, vehicles, kinds, intervals, colors, hourLength, minuteLength, gameMinutesPerSecond,
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
   serviceKey, serviceInfo, unlockAreas, dailyForecast, advanceHour, roundMoney, stationName, potential, routePath, scheduledService, nextServiceHour, skipOffHours, usedTrainOffer
-} from './model.mjs?v=59';
-import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=59';
+} from './model.mjs?v=60';
+import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=60';
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   metricDetailView, crowdingPolicyView, satisfactionHistoryView, incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=59';
+} from './views.mjs?v=60';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -905,6 +905,7 @@ function finishDraft() {
     resetTraffic();
   } else state.lines.push(line);
   keepOrRemoveTracks(state,quote,demolish);
+  if(demolish&&quote.removed.length)reportMinor(state,{target:line.id,label:line.name+' 선로 철거 민원',detail:'선로 철거에 따른 소음과 통행 불편 신고입니다.',action:'주민 안내 및 현장 정리',cost:25,expires:state.hours+2});
   complaint(state,line,quote);
   const noise = takeComplaint(state,currentMinute());
   currentLine = line.id;
@@ -1547,7 +1548,7 @@ async function registerFinalRank(run,nickname){
   city: run.finalScore.city,
    terrain: run.city.terrain ?? '기존 지도',
    mapSeed: run.city.seed ?? null,
-   gameVersion:59,
+   gameVersion:60,
    fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
@@ -1625,7 +1626,7 @@ const actions = {
   'edit-line':() => {
     const original = lineSelected();
     if (!original) return false;
-    draft = { stops:[...original.stops],mode:'surface',original,side:'edit',circular:Boolean(original.circular) };
+    draft = { stops:[...original.stops],mode:'preserve',original,side:'edit',circular:Boolean(original.circular) };
     placement=false;
     showPanel();
     sheet.scrollTop = 0;
@@ -1667,7 +1668,7 @@ const actions = {
   'extend-line':() => {
     const original = lineSelected();
     if (!original || original.circular) return false;
-    draft = { stops:[],mode:'surface',original,side:'nearest' };
+    draft = { stops:[],mode:'preserve',original,side:'nearest' };
     placement=false;
     showPanel();
     sheet.scrollTop = 0;
