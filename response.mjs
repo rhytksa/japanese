@@ -1,4 +1,4 @@
-import { adjustSatisfaction } from './economy.mjs?v=59';
+import { adjustSatisfaction } from './economy.mjs?v=60';
 
 const measures = {
   track:{
@@ -67,8 +67,12 @@ export const affectedTargets = (state,kind) => new Set(
 );
 
 export function majorCooldown(state) {
-  const last = state.lastMajorHour ?? -24;
-  return state.hours-last<12 || Math.floor(state.hours/24)===Math.floor(last/24);
+  const last=state.lastMajorHour??-24,day=Math.floor(state.hours/24);
+  const hour=state.hours%24;
+  const lines=state.lines.filter(l=>Object.values(l.services).some(s=>s.enabled&&s.trains.length&&(s.start<s.end?hour>=s.start&&hour<s.end:hour>=s.start||hour<s.end))).length;
+  const limit=Math.max(1,Math.ceil(lines/2));
+  const count=state.majorDay===day?(state.majorCount??0):(Math.floor(last/24)===day?1:0);
+  return state.hours-last<Math.max(2,Math.floor(12/limit))||count>=limit;
 }
 
 export function reportMajor(state,event,minute=0) {
@@ -76,6 +80,8 @@ export function reportMajor(state,event,minute=0) {
   const entry = { ...event,id:state.nextIncidentId++,startedAt:state.hours,startedMinute:minute };
   delete entry.expires;
   state.incidents.push(entry);
+  const day=Math.floor(state.hours/24);
+  state.majorCount=(state.majorDay===day?state.majorCount??0:0)+1;state.majorDay=day;
   state.lastMajorHour = state.hours;
   adjustSatisfaction(state,-(event.kind === 'track' ? 5 : 4),'중대 민원 접수');
   return entry;
