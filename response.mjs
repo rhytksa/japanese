@@ -67,12 +67,8 @@ export const affectedTargets = (state,kind) => new Set(
 );
 
 export function majorCooldown(state) {
-  const last=state.lastMajorHour??-24,day=Math.floor(state.hours/24);
-  const hour=state.hours%24;
-  const lines=state.lines.filter(l=>Object.values(l.services).some(s=>s.enabled&&s.trains.length&&(s.start<s.end?hour>=s.start&&hour<s.end:hour>=s.start||hour<s.end))).length;
-  const limit=Math.max(1,Math.ceil(lines/2));
-  const count=state.majorDay===day?(state.majorCount??0):(Math.floor(last/24)===day?1:0);
-  return state.hours-last<Math.max(2,Math.floor(12/limit))||count>=limit;
+  const last=state.lastMajorHour??-24;
+  return state.hours-last<12 || Math.floor(state.hours/24)===Math.floor(last/24);
 }
 
 export function reportMajor(state,event,minute=0) {
