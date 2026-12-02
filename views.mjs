@@ -335,8 +335,12 @@ function draftView(state,draft) {
   const tooShort = !plan.valid;
   const quote = tooShort ? null : trackWork(state,plan.path,mode,original,draft.demolish);
   const totalCost = (quote?.cost ?? 0)+plan.stationCost;
-  const toggle = '<div class="service-tabs" aria-label="선로 공법">' + Object.entries(original?{preserve:'기존 공법 유지',...modes}:modes).map(([id,label]) =>
-    '<button type="button" data-action="track-mode" data-value="' + id + '" aria-pressed="' + (mode === id) + '">' + label + '</button>').join('') + '</div>';
+  const currentModes=[...new Set((original?.track??[]).map(s=>s.mode??'surface'))];
+  const currentLabel=currentModes.length>1?'혼합':(modes[currentModes[0]]??'지상');
+  const editing=Boolean(original&&side==='edit');
+  const choices=editing?{preserve:'기존 공법 유지 ('+currentLabel+')',...Object.fromEntries(Object.entries(modes).map(([id,label])=>[id,'변경 → '+label]))}:modes;
+  const toggle = '<div class="service-tabs" aria-label="선로 공법" style="grid-template-columns:repeat(2,minmax(0,1fr))">' + Object.entries(choices).map(([id,label]) =>
+    '<button type="button" data-action="track-mode" data-value="' + id + '" aria-pressed="' + (mode === id) + '"'+(id==='preserve'?' style="grid-column:1/-1"':'')+'>' + label + '</button>').join('') + '</div>';
   const detail = quote ? row('기본 공사비','<strong>' + money(quote.base) + '</strong>') +
     row('교량 / 하저터널','<strong>' + quote.bridges + ' / ' + quote.waterTunnels + '곳</strong>') +
     row('산지 터널','<strong>' + quote.tunnels + '곳</strong>') +
