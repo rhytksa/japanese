@@ -338,9 +338,9 @@ function draftView(state,draft) {
   const currentModes=[...new Set((original?.track??[]).map(s=>s.mode??'surface'))];
   const currentLabel=currentModes.length>1?'혼합':(modes[currentModes[0]]??'지상');
   const editing=Boolean(original&&side==='edit');
-  const choices=editing?{preserve:'기존 공법 유지 ('+currentLabel+')',...Object.fromEntries(Object.entries(modes).map(([id,label])=>[id,'변경 → '+label]))}:modes;
+  const choices=editing?{preserve:'기존 공법 유지 ('+currentLabel+')',...Object.fromEntries(Object.entries(modes).filter(([id])=>currentModes.length!==1||id!==currentModes[0]).map(([id,label])=>[id,'변경 → '+label]))}:modes;
   const toggle = '<div class="service-tabs" aria-label="선로 공법" style="grid-template-columns:repeat(2,minmax(0,1fr))">' + Object.entries(choices).map(([id,label]) =>
-    '<button type="button" data-action="track-mode" data-value="' + id + '" aria-pressed="' + (mode === id) + '"'+(id==='preserve'?' style="grid-column:1/-1"':'')+'>' + label + '</button>').join('') + '</div>';
+    '<button type="button" data-action="track-mode" data-value="' + id + '" aria-pressed="' + (mode === id) + '"'+(id==='preserve'&&currentModes.length>1?' style="grid-column:1/-1"':'')+'>' + label + '</button>').join('') + '</div>';
   const detail = quote ? row('기본 공사비','<strong>' + money(quote.base) + '</strong>') +
     row('교량 / 하저터널','<strong>' + quote.bridges + ' / ' + quote.waterTunnels + '곳</strong>') +
     row('산지 터널','<strong>' + quote.tunnels + '곳</strong>') +
@@ -544,18 +544,18 @@ function rankingRows(ranking) {
     return copy(ranking.history ? '종료된 기간에 등록된 기록이 없습니다.' : '이 기간에 등록된 기록이 없습니다.');
   }
   return '<div class="rank-scroll"><table><thead><tr>' +
-    [ranking.history ? '기간' : '순위','이름','도시','총점','일차','자금','만족도','역','노선'].map(label=>'<th scope="col">'+label+'</th>').join('') +
+    [ranking.history ? '기간' : '순위','이름','도시','총점','일차','자금','만족도','역','노선','상태'].map(label=>'<th scope="col">'+label+'</th>').join('') +
     '</tr></thead><tbody>' + ranking.entries.map((entry,i) => {
       const period = entry.periodKey?.replace('-', '년 ');
       const first = ranking.history ? escapeHtml(period+(ranking.period === 'month' ? '월' : '년')) : i+1;
       return '<tr>' + [
-        first,escapeHtml(entry.nickname || '—'),escapeHtml(entry.city)+' · '+escapeHtml(entry.terrain || '기존 지도'),fmt(entry.score),fmt(entry.day),money(entry.cash),fmt(entry.satisfaction)+'점',entry.stations,entry.lines
+        first,escapeHtml(entry.nickname || '—'),escapeHtml(entry.city)+' · '+escapeHtml(entry.terrain || '기존 지도'),fmt(entry.score),fmt(entry.day),money(entry.cash),fmt(entry.satisfaction)+'점',entry.stations,entry.lines,entry.status==='finished'?'운영 종료':entry.status==='paused'?'미접속':entry.status==='running'?(Date.now()-(entry.updatedAt??0)<30*60*1000?'최근 운영':'미접속'):'기존 기록'
       ].map(value=>'<td>'+value+'</td>').join('')+'</tr>';
     }).join('')+'</tbody></table></div>';
 }
 
 export function onlineRankingsView(state,ranking,standalone=false) {
-  const own = state.finalRank ? copy('내 기록 · '+(state.rankNickname ? escapeHtml(state.rankNickname)+' · ' : '')+
+  const own = state.finalRank && state.finalScore ? copy('내 기록 · '+(state.rankNickname ? escapeHtml(state.rankNickname)+' · ' : '')+
     fmt(state.finalScore.score)+'점 · '+(state.finalRankDate ? escapeHtml(state.finalRankDate)+' 일간 ' : '등록 당시 ')+fmt(state.finalRank)+'위') : '';
   const date = dateISO=>dateISO.replaceAll('-','.');
   const range = ranking.firstDate ? date(ranking.firstDate)+(ranking.firstDate !== ranking.lastDate ? ' – '+date(ranking.lastDate) : '') : '';
