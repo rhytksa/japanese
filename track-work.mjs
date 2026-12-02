@@ -3,7 +3,7 @@ import { quoteTrack, distanceBetween } from './city.mjs?v=60';
 const keyOf = (from,to,mode) => Math.min(from,to)+':'+Math.max(from,to)+':'+(mode??'surface');
 const trackKey=seg=>keyOf(seg.from,seg.to,seg.mode);
 
-export function trackWork(state,path,mode,original,remove = false) {
+export function trackWork(state,path,mode,original,remove = false,extension = false) {
   const existingModes=new Set((original?.track??[]).map(s=>s.mode??'surface'));
   const defaultMode=existingModes.size===1?[...existingModes][0]:'surface';
   const registry = new Map((state.spareTracks ?? []).map(seg => [trackKey(seg),seg]));
@@ -12,7 +12,8 @@ export function trackWork(state,path,mode,original,remove = false) {
     bridges:0, tunnels:0, waterTunnels:0, risk:0, reused:0, removed:[] };
   for (const [index,from] of path.slice(0,-1).entries()) {
     const to = path[index+1];
-    const old = mode==='preserve' ? original?.track.find(s=>Math.min(s.from,s.to)===Math.min(from,to)&&Math.max(s.from,s.to)===Math.max(from,to)) ?? registry.get(keyOf(from,to,defaultMode)) : registry.get(keyOf(from,to,mode));
+    const retained=extension?original?.track.find(s=>Math.min(s.from,s.to)===Math.min(from,to)&&Math.max(s.from,s.to)===Math.max(from,to)):null;
+    const old = retained ?? (mode==='preserve' ? original?.track.find(s=>Math.min(s.from,s.to)===Math.min(from,to)&&Math.max(s.from,s.to)===Math.max(from,to)) ?? registry.get(keyOf(from,to,defaultMode)) : registry.get(keyOf(from,to,mode)));
     if (old) {
       quote.segments.push({ ...old, from,to });
       quote.reused++;
