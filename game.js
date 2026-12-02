@@ -22,7 +22,7 @@ import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraf
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   metricDetailView, crowdingPolicyView, satisfactionHistoryView, incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=62';
+} from './views.mjs?v=63';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -656,6 +656,7 @@ function tick() {
   const forecastChanged = result.grew || satisfaction !== state.satisfaction;
   if (forecastChanged) forecast = null;
   save();
+  checkpointRank();
   updateStats();
   renderIncident();
   redrawMap();
@@ -1495,12 +1496,42 @@ exchangeForm.addEventListener('submit',event=>{
   exchangeDialog.close();
   gameOverAnnounced = false;
   delete state.rankChoice;
+  delete state.finalRank;
+  delete state.rankCheckpointDay;
   finalDialog.close();
   commit();
   toast('운영점수 '+fmt(gain * satisfactionExchangeRate)+'점 사용 · 만족도 '+fmt(gain)+'점으로 운영을 재개합니다.');
 });
 recoverWithPoints.addEventListener('click',openSatisfactionExchange);
 
+// One remote record per run; serialize requests so older checkpoints cannot overwrite the final score.
+const rankWrites=new WeakMap();
+function ensureRunRank(run){
+ run.rankKey??=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+ run.rankNickname??='철도운영자'+String(Math.floor(Math.random()*100000)).padStart(5,'0');
+}
+function writeRunRank(run,nickname,status,keepalive=false){
+ if(run.freeMode)return Promise.resolve(false);
+ ensureRunRank(run);
+ const score=status==='finished'?(run.finalScore??scoreCard(run)):scoreCard(run);
+ const now=Date.now();
+ const payload={nickname,city:score.city,terrain:run.city.terrain??'기존 지도',mapSeed:run.city.seed??null,gameVersion:63,fleet:run.fleet.length,score:score.score,day:score.day,cash:score.cash,satisfaction:score.satisfaction,stations:score.stations,lines:score.lines,timestamp:now,updatedAt:now,status};
+ const send=async()=>{const response=await fetch(FIREBASE_DB_URL+'/rankings/'+run.rankKey+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),keepalive});if(!response.ok)throw Error('ranking write failed');return true;};
+ const previous=rankWrites.get(run);
+ const pending=previous?previous.catch(()=>{}).then(send):send();
+ rankWrites.set(run,pending);
+ pending.finally(()=>{if(rankWrites.get(run)===pending)rankWrites.delete(run);}).catch(()=>{});
+ return pending;
+}
+function checkpointRank(status='running',force=false){
+ const run=state;
+ if(run.gameOver||run.freeMode||run.riders<1000||!run.lines.length)return;
+ const day=Math.floor(run.hours/24);
+ if(!force&&run.rankCheckpointDay===day)return;
+ ensureRunRank(run);
+ run.rankCheckpointDay=day;save();
+ void writeRunRank(run,run.rankNickname,status,true).catch(()=>{if(state===run){delete run.rankCheckpointDay;save();}});
+}
 function finishGame(reopen = false) {
   if (!gameOverAnnounced) {
     gameOverAnnounced = true;
@@ -1523,7 +1554,7 @@ function finishGame(reopen = false) {
   skipRanking.textContent = '운영 기록 보기';
   finalRankingText.textContent = '최종 '+fmt(run.finalScore.score)+'점';
   finalDialog.showModal();
-  if(run.rankChoice==='saved')finalRankingText.textContent+=' · '+run.rankNickname+' · 일간 '+fmt(run.finalRank??0)+'위';
+  if(run.rankChoice==='saved')finalRankingText.textContent+=' · '+run.rankNickname+(run.finalRank?' · 일간 '+fmt(run.finalRank)+'위':' · 등록 완료');
   else if(!run.freeMode)void registerFinalRank(run,run.rankNickname);
 }
 
@@ -1541,29 +1572,10 @@ async function registerFinalRank(run,nickname){
   submit.disabled = skipRanking.disabled = restartAfterGameOver.disabled = $('play-free').disabled = $('game-over-rankings').disabled = true;
   recoverWithPoints.hidden = true;
   try {
-    run.rankKey ??= Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
+    ensureRunRank(run);
     save();
-   const payload = {
-  nickname,
-  city: run.finalScore.city,
-   terrain: run.city.terrain ?? '기존 지도',
-   mapSeed: run.city.seed ?? null,
-   gameVersion:62,
-   fleet:run.fleet.length,
-  score: run.finalScore.score,
-  day: run.finalScore.day,
-  cash: run.finalScore.cash,
-  satisfaction: run.finalScore.satisfaction,
-  stations: run.finalScore.stations,
-  lines: run.finalScore.lines,
-  timestamp: run.rankTimestamp ??= Date.now()
-};
-const response = await fetch(`${FIREBASE_DB_URL}/rankings/${run.rankKey}.json`, {
-  method: 'PUT',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(payload)
-});
-if (!response.ok) throw new Error();
+    await writeRunRank(run,nickname,'finished',true);
+    const payload={score:run.finalScore.score};
 const { entries, firstDate } = await fetchFirebaseRankings('day').catch(()=>({entries:null,firstDate:null}));
 const rank = entries ? entries.filter(e => e.score > payload.score).length + 1 : null;
     if (state !== run) return;
@@ -1676,6 +1688,7 @@ const actions = {
   },
   'track-mode':mode => {
     if (!draft || (!modes[mode] && !(mode==='preserve'&&draft.original&&draft.side==='edit'))) return false;
+    if(draft.original&&draft.side==='edit'&&mode!=='preserve'&&draft.original.track.every(s=>(s.mode??'surface')===mode))return false;
     draft.mode = mode;
     return true;
   },
@@ -1937,6 +1950,7 @@ $('night-report').addEventListener('click',event => {
   if (!result) return;
   hourProgress = 0;
   if (state.gameOver) finishGame();
+  else checkpointRank();
   animationTime = 0;
   if (running) previousFrame = performance.now();
   sound.moving(false);
@@ -2060,7 +2074,7 @@ $('reset-dialog').addEventListener('close',() => {
   if ($('reset-dialog').returnValue !== 'reset') return;
   toggleTime(false);
   operationGuide.hidden = true;
-  if (state.lines.length && !state.gameOver && !state.freeMode) saveScore();
+  if (state.lines.length && !state.gameOver && !state.freeMode) {saveScore();checkpointRank('finished',true);}
   if (onlineRankDialog.open) onlineRankDialog.close();
   if (finalDialog.open) finalDialog.close();
   closeStatusDetails();
@@ -2095,7 +2109,10 @@ document.addEventListener('visibilitychange',() => {
     toggleTime(false);
     save();
   }
+  if(document.hidden)checkpointRank('paused',true);
+  else checkpointRank('running',true);
 });
+window.addEventListener('pagehide',()=>{save();checkpointRank('paused',true);});
 window.addEventListener('storage',event => {
   if (event.key !== saveKey || !event.newValue) return;
   toggleTime(false);
