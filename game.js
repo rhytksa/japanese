@@ -227,7 +227,7 @@ function renderDraftSummary() {
   summary.hidden=!draft;
   if (!draft) return;
   const plan = prepareRouteDraft(state,draft);
-  const quote = plan.valid ? trackWork(state,plan.path,draft.mode,draft.original,draft.demolish) : null;
+  const quote = plan.valid ? trackWork(state,plan.path,draft.mode,draft.original,draft.demolish,Boolean(draft.original&&draft.side!=='edit')) : null;
   const cost = quote ? quote.cost+plan.stationCost : 0;
   const left = state.cash-cost;
   const balance = quote ? ' · 공사 후 '+money(left) : '';
@@ -881,7 +881,7 @@ function finishDraft() {
     toast('같은 정차 순서의 노선이 이미 있습니다.');
     return false;
   }
-  const quote = trackWork(state,plan.path,mode,original,demolish);
+  const quote = trackWork(state,plan.path,mode,original,demolish,Boolean(original&&side!=='edit'));
   const line = original ?? newLine(state.lines.length,plan.stops,quote.segments,circular,state.hours);
   const operation = side === 'edit' ? ' 수정' : original ? ' 연장' : ' 공사';
   if (plan.newStations.some(id=>!siteVisible(state,id) || !state.unlocked.includes(state.city.sites[id].area)) ||
