@@ -90,11 +90,12 @@ export function recordServiceQuality(state,services,facilityBonus = 0,journeyBon
     if (!passengers) continue;
     const delayed = headway-planned > Math.max(standard.delayMinutes,planned*standard.delayRatio);
     const longWait = headway > standard.wait || headway-target > Math.max(standard.targetGap,target*.45);
-    const score = delayed ? -.8 :
-      severeCongestion(service) && !service.crowdManaged ? -.45 :
-      longWait ? -.35 : load >= standard.crowding ? -.10 : .55;
-    const overloadPenalty = Math.max(0,load-1)*1.2;
-    total += (score-overloadPenalty)*passengers-.18*standard.strictness*riders;
+    const score = delayed ? -.95 :
+      severeCongestion(service) && !service.crowdManaged ? -.60 :
+      longWait ? -.45 : load >= standard.crowding ? -.15 : .55;
+    const overloadPenalty = Math.max(0,load-1)*1.5;
+    const waitingPenalty = .40*waiting/passengers*(service.crowdManaged?.5:1);
+    total += (score-overloadPenalty-waitingPenalty)*passengers-.18*standard.strictness*riders;
     weight += passengers;
   }
   if (!weight) return;
