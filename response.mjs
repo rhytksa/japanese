@@ -1,4 +1,4 @@
-import { adjustSatisfaction } from './economy.mjs?v=60';
+import { adjustSatisfaction } from './economy.mjs?v=64';
 
 const measures = {
   track:{
@@ -66,9 +66,26 @@ export const affectedTargets = (state,kind) => new Set(
   state.incidents.filter(event=>event.kind === kind).map(event=>event.target)
 );
 
-export function majorCooldown(state) {
-  const last=state.lastMajorHour??-24;
-  return state.hours-last<12 || Math.floor(state.hours/24)===Math.floor(last/24);
+export function operatingStationCount(state,hour=state.hours) {
+ const h=hour%24,ids=new Set();
+ const blocked=affectedTargets(state,'train'),closed=affectedTargets(state,'station');
+ for(const line of state.lines){
+  if((line.durability??100)<=0||(line.repairUntil??0)>hour)continue;
+  for(const [kind,s] of Object.entries(line.services)){
+   const end=s.end===24?24:s.end;
+   const inWindow=s.start<end?h>=s.start&&h<end:s.start>end&&(h>=s.start||h<end);
+   if(!s.enabled||!inWindow||!s.trains.some(id=>state.fleet.some(t=>t.id===id&&!blocked.has(id)&&(t.durability??100)>0&&(t.repairUntil??0)<=hour)))continue;
+   for(const id of (kind==='express'?line.expressStops:line.stops))if(!closed.has(id))ids.add(id);
+  }
+ }
+ return ids.size;
+}
+export function stationIncidentScale(count){return count<=1?0:count<=3?.5:count===4?.8:1+.2*Math.floor((count-1)/5);}
+export function majorCooldown(state,count=operatingStationCount(state)) {
+ const last=state.lastMajorHour??-24,day=Math.floor(state.hours/24);
+ const limit=Math.max(1,Math.ceil(count/10));
+ const used=state.majorDay===day?(state.majorCount??0):(Math.floor(last/24)===day?1:0);
+ return state.hours-last<Math.max(2,Math.floor(12/limit))||used>=limit;
 }
 
 export function reportMajor(state,event,minute=0) {
