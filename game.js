@@ -1,23 +1,23 @@
 import { repairQuotes } from './maintenance.mjs?v=60';
 import { maintenance, nightInspectionOffers, recordNightInspection } from './maintenance.mjs?v=60';
 import { metricLabels, drawMetric } from './metrics.mjs?v=60';
-import { adjustSatisfaction } from './economy.mjs?v=60';
+import { adjustSatisfaction } from './economy.mjs?v=64';
 import { activeFestival } from './festival.mjs?v=60';
 import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=62';
 import { recordGoals, expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=60';
 import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=60';
-import { incidentResponse, responsePrices, applyResponse, affectedTargets, reportMinor } from './response.mjs?v=61';
+import { incidentResponse, responsePrices, applyResponse, affectedTargets, reportMinor } from './response.mjs?v=64';
 import { dayReport } from './daily.mjs?v=60';
 import { gameAudio } from './audio.mjs?v=23';
 import { amenities, facilityAvailability, stationLots } from './amenities.mjs?v=60';
-import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=60';
+import { currentFare, currentExpressFare, validFare, validExpressFare, minFare, maxFare, maxExpressFare, fareStep } from './economy.mjs?v=64';
 import { districtOf } from './districts.mjs?v=34';
 import { modes, development, developmentOffer, addDevelopment, cityPopulation, distanceBetween, complaint, takeComplaint, siteVisible, revealCitySites, outskirtsProgress } from './city.mjs?v=60';
 import {
   areas, vehicles, kinds, intervals, colors, hourLength, minuteLength, gameMinutesPerSecond,
   migrate, newGame, newLine, tutorialStage, tutorialReward, awardTutorialProgress, duplicateRoute, prepareRouteDraft, nearestRouteEnd, startOperation, expressValid, expressReady, sidingCost, trainAssignments,
   serviceKey, serviceInfo, unlockAreas, dailyForecast, advanceHour, roundMoney, stationName, potential, routePath, scheduledService, nextServiceHour, skipOffHours, usedTrainOffer
-} from './model.mjs?v=61';
+} from './model.mjs?v=64';
 import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraffic, expectedHourlyRiders } from './map.mjs?v=60';
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
@@ -1515,7 +1515,7 @@ function writeRunRank(run,nickname,status,keepalive=false){
  ensureRunRank(run);
  const score=status==='finished'?(run.finalScore??scoreCard(run)):scoreCard(run);
  const now=Date.now();
- const payload={nickname,city:score.city,terrain:run.city.terrain??'기존 지도',mapSeed:run.city.seed??null,gameVersion:63,fleet:run.fleet.length,score:score.score,day:score.day,cash:score.cash,satisfaction:score.satisfaction,stations:score.stations,lines:score.lines,timestamp:now,updatedAt:now,status};
+ const payload={nickname,city:score.city,terrain:run.city.terrain??'기존 지도',mapSeed:run.city.seed??null,gameVersion:64,fleet:run.fleet.length,score:score.score,day:score.day,cash:score.cash,satisfaction:score.satisfaction,stations:score.stations,lines:score.lines,timestamp:now,updatedAt:now,status};
  const send=async()=>{const response=await fetch(FIREBASE_DB_URL+'/rankings/'+run.rankKey+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),keepalive});if(!response.ok)throw Error('ranking write failed');return true;};
  const previous=rankWrites.get(run);
  const pending=previous?previous.catch(()=>{}).then(send):send();
