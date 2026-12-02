@@ -1,6 +1,6 @@
 import { durability, repairQuotes } from './maintenance.mjs?v=60';
 import { maintenance, upkeep, inspectionRiskFactor, nightInspectionFactor, nightInspectionOffers } from './maintenance.mjs?v=60';
-import { trackWork } from './track-work.mjs?v=60';
+import { trackWork } from './track-work.mjs?v=62';
 import { goals, expansionFees, scoreCard, modeShare, cityNews } from './career.mjs?v=60';
 import { contractCompanies, contractDays, contractProducts, activeContract, contractOffer } from './contracts.mjs?v=60';
 import { incidentResponse, responsePrices, majorPenalty, minorIncidentPenalty, affectedTargets } from './response.mjs?v=60';
@@ -333,7 +333,7 @@ function draftView(state,draft) {
   const { stops, mode, original, side, circular } = draft;
   const plan = prepareRouteDraft(state,draft);
   const tooShort = !plan.valid;
-  const quote = tooShort ? null : trackWork(state,plan.path,mode,original,draft.demolish);
+  const quote = tooShort ? null : trackWork(state,plan.path,mode,original,draft.demolish,Boolean(original&&draft.side!=='edit'));
   const totalCost = (quote?.cost ?? 0)+plan.stationCost;
   const currentModes=[...new Set((original?.track??[]).map(s=>s.mode??'surface'))];
   const currentLabel=currentModes.length>1?'혼합':(modes[currentModes[0]]??'지상');
