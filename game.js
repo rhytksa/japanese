@@ -3,7 +3,7 @@ import { maintenance, nightInspectionOffers, recordNightInspection } from './mai
 import { metricLabels, drawMetric } from './metrics.mjs?v=60';
 import { adjustSatisfaction } from './economy.mjs?v=60';
 import { activeFestival } from './festival.mjs?v=60';
-import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=60';
+import { trackWork, keepOrRemoveTracks } from './track-work.mjs?v=62';
 import { recordGoals, expansionFees, scoreCard, modeShare, metricSnapshot, rewardStationRequest, requestReward, satisfactionExchangeRate, satisfactionExchangeLimit, exchangeSatisfaction } from './career.mjs?v=60';
 import { activeContract, contractOffer, contractProducts } from './contracts.mjs?v=60';
 import { incidentResponse, responsePrices, applyResponse, affectedTargets, reportMinor } from './response.mjs?v=61';
@@ -22,7 +22,7 @@ import { resizeMap, setMap, drawMap, waitingAt, camera, refreshCamera, resetTraf
 import {
   fmt, money, moneyParts, signClass, percent, buildView, lineView, lineChoices, extendableLines, fleetView, financeView, financeResults, liveLine,
   metricDetailView, crowdingPolicyView, satisfactionHistoryView, incidentView, trainLabel, cityView, crowdingView, lineCrowdingBadge, lineHourlyNet, lineOperations, stationLines, lotView, capacitySummary, nightReportView, nightInspectionView, fleetInventory, stationContracts, careerView, fleetCash, purchaseBalance, networkCrowdingView, statusView, morningView, onlineRankingsView, maintenanceView
-} from './views.mjs?v=60';
+} from './views.mjs?v=62';
 
 const FIREBASE_DB_URL = 'https://ourmetro-rank-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -1548,7 +1548,7 @@ async function registerFinalRank(run,nickname){
   city: run.finalScore.city,
    terrain: run.city.terrain ?? '기존 지도',
    mapSeed: run.city.seed ?? null,
-   gameVersion:61,
+   gameVersion:62,
    fleet:run.fleet.length,
   score: run.finalScore.score,
   day: run.finalScore.day,
@@ -1668,14 +1668,14 @@ const actions = {
   'extend-line':() => {
     const original = lineSelected();
     if (!original || original.circular) return false;
-    draft = { stops:[],mode:'preserve',original,side:'nearest' };
+    draft = { stops:[],mode:original.track.at(-1)?.mode??'surface',original,side:'nearest' };
     placement=false;
     showPanel();
     sheet.scrollTop = 0;
     return true;
   },
   'track-mode':mode => {
-    if (!draft || !modes[mode]) return false;
+    if (!draft || (!modes[mode] && !(mode==='preserve'&&draft.original&&draft.side==='edit'))) return false;
     draft.mode = mode;
     return true;
   },
